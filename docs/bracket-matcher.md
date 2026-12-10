@@ -7,7 +7,7 @@ Reports highlighted bracket pairs, match changes and automatic pair insertions.
 | Version     | `1.0.0`                                              |
 | Provided by | `provideBracketMatcher()` returning the query object |
 | Consumed by | `consumeBracketMatcher(service)`                     |
-| Owner       | `bracket-matcher` (bundled)                          |
+| Owner       | `bracket-matcher`                                    |
 
 ## Registration
 
