@@ -60,7 +60,7 @@ Matching pairs can be customized per language through scoped settings in your `c
 
 ## Services
 
-- [`bracket-matcher`](docs/bracket-matcher.md): provided to expose the current match — `getMatchRanges(editor)` returns the highlighted bracket pair's buffer ranges, and `observe(callback)` reports every match change, enabling consumers such as scrollbar maps to display bracket positions.
+- [`bracket-matcher`](docs/bracket-matcher.md): provided to expose highlighted pairs, report match changes, and recognize automatic pair insertions in buffer transactions.
 - `marker.layer`: provided to draw matching bracket positions on the editor's overview maps (scrollbar, minimap).
 
 ## Contributing

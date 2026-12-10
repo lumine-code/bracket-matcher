@@ -1,6 +1,6 @@
 # bracket-matcher
 
-Reports which bracket pair is currently highlighted, and when that changes.
+Reports highlighted bracket pairs, match changes and automatic pair insertions.
 
 |             |                                                      |
 | ----------- | ---------------------------------------------------- |
@@ -8,8 +8,6 @@ Reports which bracket pair is currently highlighted, and when that changes.
 | Provided by | `provideBracketMatcher()` returning the query object |
 | Consumed by | `consumeBracketMatcher(service)`                     |
 | Owner       | `bracket-matcher` (bundled)                          |
-
-For anything that wants to draw the match somewhere other than in the buffer — a scrollbar overview, a minimap, a status indicator.
 
 ## Registration
 
@@ -31,6 +29,7 @@ In your `package.json`:
 type BracketMatcher = {
   getMatchRanges(editor: TextEditor): { range1: Range; range2: Range } | null;
   observe(callback: (editor: TextEditor, ranges: MatchRanges | null) => void): Disposable;
+  isAutomaticPairInsertion?(buffer: TextBuffer, change: BufferChange): boolean;
 };
 ```
 
@@ -62,6 +61,8 @@ module.exports = {
 The ranges are read from markers that track edits, so fetch them when you need them rather than holding them across buffer changes.
 
 Tag matching in markup languages resolves through the same service, so the two ranges may cover whole tags rather than single characters.
+
+When present, `isAutomaticPairInsertion` classifies the sole change in the latest `edit` transaction from `buffer.onDidStopChanging`. It returns `true` for a pure insertion produced by automatic pairing at the current buffer revision. Typing or pasting the whole pair ordinarily returns `false`. Consumers can fall back to their normal single-character behavior when the method is absent or the provider disconnects.
 
 ## Teardown
 
