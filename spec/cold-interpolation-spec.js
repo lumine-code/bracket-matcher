@@ -50,6 +50,33 @@ describe("Deferred interpolation without cached scopes", () => {
     expect(editor.getText()).toBe('foo = ""');
   });
 
+  it("rejects enrichment when a different selection occupies the same range", async () => {
+    await start('foo = ""', "source.ruby", [0, 7]);
+    const analysis = Promise.withResolvers();
+    const analyze = editor.analyzeSyntax.bind(editor);
+    let requested = false;
+    spyOn(editor, "analyzeSyntax").and.callFake((module, method, ...args) => {
+      if (method !== "interpolationContexts") return analyze(module, method, ...args);
+      requested = true;
+      return analysis.promise;
+    });
+    editor.insertText("#");
+    expect(requested).toBeTrue();
+    const original = editor.getLastSelection();
+    const range = original.getBufferRange();
+    editor.addCursorAtBufferPosition([0, 0]);
+    original.destroy();
+    editor.setSelectedBufferRange(range);
+    expect(editor.getLastSelection()).not.toBe(original);
+    expect(editor.getSelectedBufferRange()).toEqual(range);
+    const snapshots = spyOn(editor, "getSelections").and.callThrough();
+    analysis.resolve([true]);
+    await pending;
+
+    expect(editor.getText()).toBe('foo = "#"');
+    expect(snapshots).not.toHaveBeenCalled();
+  });
+
   it("uses exact embedded Ruby rules without a cached host scope", async () => {
     await start('```ruby\nvalue = ""\n```', "source.gfm", [1, 9]);
     editor.insertText("#");

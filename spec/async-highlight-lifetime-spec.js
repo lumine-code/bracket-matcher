@@ -1,4 +1,4 @@
-const { Emitter, Point } = require("lumine");
+const { Emitter, Point, Range } = require("lumine");
 
 describe("Asynchronous bracket highlight lifetime", () => {
   // Processing fixtures use a real grammar; None deliberately disables this package.
@@ -62,6 +62,36 @@ describe("Asynchronous bracket highlight lifetime", () => {
     await pending;
     expect(markers()).toEqual(previous);
     expect(paint().length).toBe(2);
+  });
+
+  it("reuses the selection snapshot when only its direction changes during a command", async () => {
+    const range = new Range([0, 0], [0, 2]);
+    editor.setSelectedBufferRange(range);
+    const snapshots = spyOn(editor, "getSelectedBufferRanges").and.callThrough();
+    const apply = jasmine.createSpy("apply current result");
+    const match = pair();
+    const pending = view.withCurrentResult(Promise.resolve(match), apply);
+    expect(snapshots).toHaveBeenCalledTimes(1);
+
+    const selection = editor.getLastSelection();
+    selection.setBufferRange(range, { reversed: true });
+    expect(selection.isReversed()).toBeTrue();
+    snapshots.calls.reset();
+    await pending;
+
+    expect(apply).toHaveBeenCalledOnceWith(match);
+    expect(snapshots).not.toHaveBeenCalled();
+  });
+
+  it("discards a deferred command after the selection order changes", async () => {
+    const ranges = [new Range([0, 0], [0, 2]), new Range([1, 0], [1, 2])];
+    editor.setSelectedBufferRanges(ranges);
+    const apply = jasmine.createSpy("apply obsolete result");
+    const pending = view.withCurrentResult(Promise.resolve(pair()), apply);
+    editor.setSelectedBufferRanges(ranges.toReversed());
+    await pending;
+
+    expect(apply).not.toHaveBeenCalled();
   });
 
   it("does not clear a confirmed undo match when its highlighting arrives later", async () => {
@@ -257,6 +287,33 @@ describe("Asynchronous bracket highlight lifetime", () => {
       await matchManager.pendingAutomaticScopes?.promise;
       expect(scopes).toHaveBeenCalledTimes(1);
       expect(matchManager.getAutomaticPolicy()).not.toBeNull();
+    } finally {
+      matchManager.destroy();
+    }
+  });
+
+  it("checks multi-cursor eligibility for automatic scopes without copying selections", async () => {
+    editor.addCursorAtBufferPosition([1, 0]);
+    const scope = editor.getRootScopeDescriptor();
+    const scopes = spyOn(editor, "getScopeDescriptorsForBufferPositions").and.resolveTo([
+      scope,
+      scope,
+    ]);
+    const MatchManager = require("../lib/match-manager");
+    const matchManager = new MatchManager(editor);
+    const snapshots = spyOn(editor, "getSelections").and.callThrough();
+    try {
+      expect(matchManager.getAutomaticPolicy()).toBeNull();
+      await matchManager.refreshAutomaticScopes(true);
+      expect(scopes).not.toHaveBeenCalled();
+      expect(snapshots).not.toHaveBeenCalled();
+
+      editor.getLastSelection().setBufferRange(new Range([1, 0], [1, 2]));
+      snapshots.calls.reset();
+      await matchManager.refreshAutomaticScopes(true);
+
+      expect(scopes).toHaveBeenCalledTimes(1);
+      expect(snapshots).not.toHaveBeenCalled();
     } finally {
       matchManager.destroy();
     }
