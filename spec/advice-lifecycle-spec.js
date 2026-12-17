@@ -21,6 +21,16 @@ describe("advice dispatch during text editor lifecycle changes", () => {
     await lumine.packages.deactivatePackage("bracket-matcher");
   });
 
+  it("resolves a column before deciding whether Backspace should delete a pair", () => {
+    editor.setText("()\nabcd\nefgh\nijkl");
+    editor.setCursorBufferPosition([0, 1]);
+    const drag = editor.beginColumnSelection([1, 2]);
+    drag.update([3, 2]);
+    editor.backspace();
+    expect(editor.getText()).toBe("()\nacd\negh\nikl");
+    expect(editor.getCursorCount()).toBe(3);
+  });
+
   it("runs a newer advice once when it removes an older advice during insertText", () => {
     const older = jasmine.createSpy("older");
     const oldLease = adviseBefore(editor, "insertText", older);
