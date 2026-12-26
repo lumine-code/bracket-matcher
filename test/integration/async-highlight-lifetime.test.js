@@ -87,10 +87,7 @@ describe("Asynchronous bracket highlight lifetime", () => {
     snapshots.mock.resetCalls();
     await pending;
 
-    assert.deepEqual(
-      apply.mock.calls.map((call) => call.arguments),
-      [[match]],
-    );
+    assert.deepEqual(globalThis.callArgs(apply), [[match]]);
     assert.equal(snapshots.mock.callCount(), 0);
   });
 
@@ -148,13 +145,13 @@ describe("Asynchronous bracket highlight lifetime", () => {
         previous.every((marker) => marker.isDestroyed()),
         true,
       );
-      assert.ok(paint().length === 0);
+      assert.equal(paint().length, 0);
       oldQuery.resolve(pair());
       await obsolete;
-      assert.ok(paint().length === 0);
+      assert.equal(paint().length, 0);
       for (const query of queries) query.resolve(noPair());
       await view.matchPromise;
-      assert.ok(paint().length === 0);
+      assert.equal(paint().length, 0);
     });
   }
 
@@ -164,7 +161,7 @@ describe("Asynchronous bracket highlight lifetime", () => {
     assert.equal(paint().length, 2);
     queries.at(-1).resolve(noPair());
     await pending;
-    assert.ok(paint().length === 0);
+    assert.equal(paint().length, 0);
     assert.equal(
       previous.every((marker) => marker.isDestroyed()),
       true,
@@ -184,12 +181,8 @@ describe("Asynchronous bracket highlight lifetime", () => {
           isDeepStrictEqual(error, expected)
       )(failure),
     );
-    assert.ok(paint().length === 0);
-    assert.ok(
-      console.error.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["Unable to update bracket match", failure]),
-      ),
-    );
+    assert.equal(paint().length, 0);
+    globalThis.assertCalledWith(console.error, "Unable to update bracket match", failure);
   });
 
   it("stops requests after a known parser failure and resumes when the mode recovers", async (t) => {
@@ -213,11 +206,8 @@ describe("Asynchronous bracket highlight lifetime", () => {
     }
     assert.equal(await view.querySyntax("state", []), null);
     assert.equal(queries.length, count);
-    assert.ok(paint().length === 0);
-    assert.deepEqual(
-      report.mock.calls.map((call) => call.arguments),
-      [["Unable to update bracket match", failure]],
-    );
+    assert.equal(paint().length, 0);
+    assert.deepEqual(globalThis.callArgs(report), [["Unable to update bracket match", failure]]);
     mode.error = null;
     const resumed = view.updateMatch();
     assert.equal(queries.length, count + 1);
@@ -263,7 +253,7 @@ describe("Asynchronous bracket highlight lifetime", () => {
     const before = queries.length;
     available = false;
     replace();
-    assert.ok(paint().length === 0);
+    assert.equal(paint().length, 0);
     assert.equal(queries.length, before);
     available = true;
     replace();
@@ -409,7 +399,7 @@ describe("Asynchronous bracket highlight lifetime", () => {
     epoch++;
     queries.at(-1).reject(new Error("retired syntax epoch"));
     await assert.rejects(obsolete);
-    assert.ok(paint().length === 0);
+    assert.equal(paint().length, 0);
     assert.equal(console.error.mock.callCount(), 0);
   });
 
@@ -424,7 +414,7 @@ describe("Asynchronous bracket highlight lifetime", () => {
       previous.every((marker) => marker.isDestroyed()),
       true,
     );
-    assert.ok(paint().length === 0);
+    assert.equal(paint().length, 0);
     assert.equal(view.startMarker, null);
     assert.equal(view.pendingMatchContext, null);
   });
@@ -437,7 +427,7 @@ describe("Asynchronous bracket highlight lifetime", () => {
     queries.at(-1).resolve(pair(6));
     await pending;
     subscription.dispose();
-    assert.ok(paint().length === 0);
+    assert.equal(paint().length, 0);
     assert.equal(editor.getMarkerCount(), count);
   });
 
@@ -461,7 +451,7 @@ describe("Asynchronous bracket highlight lifetime", () => {
           isDeepStrictEqual(error, expected)
       )(failure),
     );
-    assert.ok(paint().length === 0);
+    assert.equal(paint().length, 0);
     assert.equal(editor.getMarkerCount(), count);
   });
 });

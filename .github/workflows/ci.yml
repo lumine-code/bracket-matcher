@@ -30,14 +30,14 @@ jobs:
         run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
       - name: Install dependencies
         run: npm ci --ignore-scripts
+      - name: Run unit tests
+        run: npm run test:unit
       - name: Lint
         run: npm run lint
       - name: Check formatting
         run: npm run format:check
       - name: Check package payload
         run: npm pack --dry-run --json
-      - name: Test the audit policy
-        run: node --test script/check-audit.test.js
       - name: Audit dependencies
         run: |
           npm audit --json --audit-level=none > npm-audit.json

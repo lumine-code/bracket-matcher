@@ -42,7 +42,7 @@ describe("text editor lifecycle", () => {
       BracketMatcher.prototype.insertText.mock.resetCalls();
       editor.insertText("(");
       assert.equal(editor.getText(), "(");
-      assert.ok(BracketMatcher.prototype.insertText.mock.callCount() === 0);
+      assert.equal(BracketMatcher.prototype.insertText.mock.callCount(), 0);
       assert.equal(didChange.mock.callCount(), 0);
 
       registration = lumine.textEditors.add(editor, { role: "fragment" });

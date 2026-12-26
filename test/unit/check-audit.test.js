@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { reviewAudit } = require("./check-audit");
+const { reviewAudit } = require("../../script/check-audit");
 
 function fixture() {
   return {
