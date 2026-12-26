@@ -1,8 +1,9 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("automatic pair insertion service", () => {
   let editor, buffer, pack, previousExecution;
 
   beforeEach(() => {
-    jasmine.useRealClock();
     previousExecution = lumine.grammars.syntaxExecution;
   });
 
@@ -37,8 +38,8 @@ describe("automatic pair insertion service", () => {
     });
     await editor.insertText(text);
     const transaction = await idle;
-    expect(transaction.origin).toBe("edit");
-    expect(transaction.changes.length).toBe(1);
+    assert.equal(transaction.origin, "edit");
+    assert.equal(transaction.changes.length, 1);
     return transaction.changes[0];
   }
 
@@ -48,16 +49,16 @@ describe("automatic pair insertion service", () => {
       const service = pack.mainModule.provideBracketMatcher();
 
       const automatic = await latestInsertion("[");
-      expect(automatic.newText).toBe("[]");
-      expect(service.isAutomaticPairInsertion(buffer, automatic)).toBe(true);
+      assert.equal(automatic.newText, "[]");
+      assert.equal(service.isAutomaticPairInsertion(buffer, automatic), true);
 
       editor.undo();
       editor.setCursorBufferPosition([0, 0]);
       const ordinary = await latestInsertion("[]");
-      expect(ordinary.newText).toBe(automatic.newText);
-      expect(ordinary.newRange).toEqual(automatic.newRange);
-      expect(service.isAutomaticPairInsertion(buffer, ordinary)).toBe(false);
-      expect(service.isAutomaticPairInsertion(buffer, automatic)).toBe(false);
+      assert.equal(ordinary.newText, automatic.newText);
+      assert.deepEqual(ordinary.newRange, automatic.newRange);
+      assert.equal(service.isAutomaticPairInsertion(buffer, ordinary), false);
+      assert.equal(service.isAutomaticPairInsertion(buffer, automatic), false);
     });
   }
 
@@ -70,8 +71,8 @@ describe("automatic pair insertion service", () => {
     });
     try {
       const change = await latestInsertion("[");
-      expect(change.newText).toBe("[]");
-      expect(service.isAutomaticPairInsertion(buffer, change)).toBe(false);
+      assert.equal(change.newText, "[]");
+      assert.equal(service.isAutomaticPairInsertion(buffer, change), false);
     } finally {
       subscription.dispose();
     }
@@ -81,9 +82,9 @@ describe("automatic pair insertion service", () => {
     await openJavaScript("inline");
     const service = pack.mainModule.provideBracketMatcher();
     const change = await latestInsertion("[");
-    expect(service.isAutomaticPairInsertion(buffer, change)).toBe(true);
+    assert.equal(service.isAutomaticPairInsertion(buffer, change), true);
 
     await lumine.packages.deactivatePackage("bracket-matcher");
-    expect(service.isAutomaticPairInsertion(buffer, change)).toBe(false);
+    assert.equal(service.isAutomaticPairInsertion(buffer, change), false);
   });
 });

@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Deferred string interpolation lifetime", () => {
   // Processing fixtures use a real grammar; None deliberately disables this package.
   beforeEach(async () => {
@@ -6,16 +8,18 @@ describe("Deferred string interpolation lifetime", () => {
 
   let editor, matcher, release;
 
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     await lumine.packages.activatePackage("bracket-matcher");
-    const BracketMatcher = require("../lib/bracket-matcher");
+    const BracketMatcher = require("../../lib/bracket-matcher");
     editor = lumine.workspace.buildTextEditor();
     matcher = new BracketMatcher(editor, null, {});
     lumine.config.set("bracket-matcher.autocompleteBrackets", true);
     lumine.config.set("bracket-matcher.wrapSelectionsInBrackets", true);
     editor.setText('""');
     editor.setCursorBufferPosition([0, 1]);
-    spyOn(editor, "analyzeSyntax").and.callFake(
+    t.mock.method(
+      editor,
+      "analyzeSyntax",
       () =>
         new Promise((resolve) => {
           release = () => resolve([true]);
@@ -37,8 +41,8 @@ describe("Deferred string interpolation lifetime", () => {
     editor.setReadOnly(true);
     release();
     await matcher.pendingInterpolation;
-    expect(editor.getText()).toBe('"#"');
-    expect(editor.getCursorBufferPosition().toArray()).toEqual([0, 2]);
+    assert.equal(editor.getText(), '"#"');
+    assert.deepEqual(editor.getCursorBufferPosition().toArray(), [0, 2]);
   });
 
   it("does not complete a retired autocomplete preference", async () => {
@@ -46,17 +50,17 @@ describe("Deferred string interpolation lifetime", () => {
     lumine.config.set("bracket-matcher.autocompleteBrackets", false);
     release();
     await matcher.pendingInterpolation;
-    expect(editor.getText()).toBe('"#"');
+    assert.equal(editor.getText(), '"#"');
   });
 
   it("keeps the original insertion and its braces in one undo step", async () => {
     matcher.insertInterpolation();
     release();
     await matcher.pendingInterpolation;
-    expect(editor.getText()).toBe('"#{}"');
-    expect(editor.getCursorBufferPosition().toArray()).toEqual([0, 3]);
+    assert.equal(editor.getText(), '"#{}"');
+    assert.deepEqual(editor.getCursorBufferPosition().toArray(), [0, 3]);
     editor.undo();
-    expect(editor.getText()).toBe('""');
+    assert.equal(editor.getText(), '""');
   });
 
   it("keeps the typed hash when automatic brace pairing is disabled during analysis", async () => {
@@ -64,6 +68,6 @@ describe("Deferred string interpolation lifetime", () => {
     matcher.matchManager.autocompleteDisabledCharacters = new Set(["{"]);
     release();
     await matcher.pendingInterpolation;
-    expect(editor.getText()).toBe('"#"');
+    assert.equal(editor.getText(), '"#"');
   });
 });

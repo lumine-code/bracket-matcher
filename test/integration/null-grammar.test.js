@@ -1,10 +1,12 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("node:path");
 
 describe("bracket-matcher with no grammar", () => {
   let editor;
   beforeEach(async () => {
     await lumine.packages.activatePackage("language-text");
-    await lumine.packages.activatePackage(path.join(__dirname, ".."));
+    await lumine.packages.activatePackage(path.join(__dirname, "..", ".."));
     editor = await lumine.workspace.open();
   });
   afterEach(() => editor?.destroy());
@@ -14,17 +16,17 @@ describe("bracket-matcher with no grammar", () => {
     editor.setGrammar(grammar);
     const advised = editor.insertText;
     editor.insertText("(");
-    expect(editor.getText()).toBe("()");
+    assert.equal(editor.getText(), "()");
     editor.setGrammar(lumine.grammars.nullGrammar);
-    expect(editor.insertText).not.toBe(advised);
+    assert.notEqual(editor.insertText, advised);
     editor.setText("");
     editor.insertText("(");
-    expect(editor.getText()).toBe("(");
+    assert.equal(editor.getText(), "(");
     const main = lumine.packages.getActivePackage("bracket-matcher").mainModule;
-    expect(main.provideBracketMatcher().getMatchRanges(editor)).toBeNull();
+    assert.equal(main.provideBracketMatcher().getMatchRanges(editor), null);
     editor.setGrammar(grammar);
     editor.setText("");
     editor.insertText("(");
-    expect(editor.getText()).toBe("()");
+    assert.equal(editor.getText(), "()");
   });
 });

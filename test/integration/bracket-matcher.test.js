@@ -1,3 +1,5 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { Point } = require("lumine");
 
 const path = require("path");
@@ -21,14 +23,13 @@ describe("bracket matching", () => {
     await waitForMatching(editor);
   }
 
-  beforeEach(async () => {
-    jasmine.useRealClock();
+  beforeEach(async (t) => {
     lumine.config.set("bracket-matcher.autocompleteBrackets", true);
 
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
 
     const pack = await lumine.packages.activatePackage("bracket-matcher");
-    waitForMatching = require("./helpers/async-matching")(pack);
+    waitForMatching = require("../helpers/async-matching")(t, pack);
 
     await lumine.packages.activatePackage("language-regex");
 
@@ -36,7 +37,7 @@ describe("bracket matching", () => {
 
     await lumine.packages.activatePackage("language-xml");
 
-    await lumine.workspace.open(path.join(__dirname, "fixtures", "sample.js"));
+    await lumine.workspace.open(path.join(__dirname, "../../spec/fixtures", "sample.js"));
 
     editor = lumine.workspace.getActiveTextEditor();
     await editor.getBuffer().getLanguageMode().ready;
@@ -57,7 +58,7 @@ describe("bracket matching", () => {
       const decorations = editor
         .getHighlightDecorations()
         .filter((decoration) => decoration.properties.class === "bracket-matcher");
-      expect(decorations.length).toBe(0);
+      assert.ok(decorations.length === 0);
     }
 
     async function expectHighlights(startBufferPosition, endBufferPosition) {
@@ -77,17 +78,17 @@ describe("bracket matching", () => {
       decorations.sort((a, b) => a.getMarker().compare(b.getMarker()));
       gutterDecorations.sort((a, b) => a.getMarker().compare(b.getMarker()));
 
-      expect(decorations.length).toBe(2);
-      expect(gutterDecorations.length).toBe(2);
+      assert.equal(decorations.length, 2);
+      assert.equal(gutterDecorations.length, 2);
 
-      expect(decorations[0].marker.getStartBufferPosition()).toEqual(startBufferPosition);
-      expect(decorations[1].marker.getStartBufferPosition()).toEqual(endBufferPosition);
+      assert.deepEqual(decorations[0].marker.getStartBufferPosition(), startBufferPosition);
+      assert.deepEqual(decorations[1].marker.getStartBufferPosition(), endBufferPosition);
 
-      expect(gutterDecorations[0].marker.getStartBufferPosition()).toEqual(startBufferPosition);
-      expect(gutterDecorations[1].marker.getStartBufferPosition()).toEqual(endBufferPosition);
+      assert.deepEqual(gutterDecorations[0].marker.getStartBufferPosition(), startBufferPosition);
+      assert.deepEqual(gutterDecorations[1].marker.getStartBufferPosition(), endBufferPosition);
     }
 
-    it("updates bracket matching once when a multi-selection moves", () => {
+    it("updates bracket matching once when a multi-selection moves", (testContext) => {
       editor.setSelectedBufferRanges([
         [
           [0, 0],
@@ -103,13 +104,13 @@ describe("bracket matching", () => {
         ],
       ]);
       const mainModule = lumine.packages.getActivePackage("bracket-matcher").mainModule;
-      const didChange = jasmine.createSpy("didChange");
+      const didChange = testContext.mock.fn();
       const subscription = mainModule.provideBracketMatcher().observe(didChange);
 
       editor.selectRight();
 
       subscription.dispose();
-      expect(didChange.calls.count()).toBe(1);
+      assert.equal(didChange.mock.callCount(), 1);
     });
 
     it("underlines the bracket text instead of the full-height highlight regions", async () => {
@@ -121,18 +122,21 @@ describe("bracket matching", () => {
       await editorElement.getComponent().getNextUpdatePromise();
 
       const bracketText = editorElement.querySelectorAll(".line .bracket-matcher");
-      expect(Array.from(bracketText, (element) => element.textContent)).toEqual(["[", "]"]);
+      assert.deepEqual(
+        Array.from(bracketText, (element) => element.textContent),
+        ["[", "]"],
+      );
       for (const element of bracketText) {
         const style = getComputedStyle(element);
-        expect(style.textDecorationLine).toContain("underline");
-        expect(style.textUnderlineOffset).not.toBe("auto");
-        expect(style.textDecorationSkipInk).toBe("none");
+        assert.ok(style.textDecorationLine.includes("underline"));
+        assert.notEqual(style.textUnderlineOffset, "auto");
+        assert.equal(style.textDecorationSkipInk, "none");
       }
 
       const regions = editorElement.querySelectorAll(".highlight.bracket-matcher .region");
-      expect(regions.length).toBe(2);
+      assert.equal(regions.length, 2);
       for (const region of regions) {
-        expect(getComputedStyle(region).borderBottomStyle).toBe("none");
+        assert.equal(getComputedStyle(region).borderBottomStyle, "none");
       }
     });
 
@@ -147,10 +151,10 @@ describe("bracket matching", () => {
 
       const lineBottom = editorElement.querySelector(".line").getBoundingClientRect().bottom;
       const regions = editorElement.querySelectorAll(".highlight.bracket-matcher .region");
-      expect(regions.length).toBe(2);
+      assert.equal(regions.length, 2);
       for (const region of regions) {
-        expect(getComputedStyle(region).borderBottomStyle).toBe("solid");
-        expect(region.getBoundingClientRect().bottom).toBe(lineBottom);
+        assert.equal(getComputedStyle(region).borderBottomStyle, "solid");
+        assert.equal(region.getBoundingClientRect().bottom, lineBottom);
       }
     });
 
@@ -171,7 +175,7 @@ describe("bracket matching", () => {
 
       editor.setCursorBufferPosition([0, 13]);
       await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-      expect(editor.getCursorBufferPosition()).toEqual(Point(0, 20));
+      assert.deepEqual(editor.getCursorBufferPosition(), Point(0, 20));
     });
 
     describe("when the cursor is before a starting pair", () => {
@@ -435,7 +439,7 @@ describe("bracket matching", () => {
         const gutterDecorations = editor
           .getLineNumberDecorations()
           .filter((gutterDecoration) => gutterDecoration.properties.class === "bracket-matcher");
-        expect(gutterDecorations.length).toBe(0);
+        assert.ok(gutterDecorations.length === 0);
       });
     });
 
@@ -452,7 +456,7 @@ describe("bracket matching", () => {
       describe(`${scopeName} tag matching`, () => {
         beforeEach(async () => {
           await lumine.packages.activatePackage("language-html");
-          await lumine.workspace.open(path.join(__dirname, "fixtures", "sample.xml"));
+          await lumine.workspace.open(path.join(__dirname, "../../spec/fixtures", "sample.xml"));
           editor = lumine.workspace.getActiveTextEditor();
           editorElement = lumine.views.getView(editor);
           buffer = editor.buffer;
@@ -692,13 +696,14 @@ describe("bracket matching", () => {
       const position = editor.getCursorBufferPosition();
 
       try {
-        expect(
+        assert.equal(
           lumine.commands.canDispatch(miniElement, "bracket-matcher:go-to-matching-bracket"),
-        ).toBe(false);
+          false,
+        );
         await dispatchAndWait(miniElement, "bracket-matcher:go-to-matching-bracket");
 
-        expect(editor.getCursorBufferPosition()).toEqual(position);
-        expect(miniEditor.getCursorBufferPosition()).toEqual([0, 0]);
+        assert.deepEqual(editor.getCursorBufferPosition(), position);
+        assert.deepEqual(miniEditor.getCursorBufferPosition().serialize(), [0, 0]);
       } finally {
         miniEditor.destroy();
       }
@@ -709,7 +714,7 @@ describe("bracket matching", () => {
         editor.moveToEndOfLine();
         editor.moveLeft();
         await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-        expect(editor.getCursorBufferPosition()).toEqual([12, 1]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [12, 1]);
       });
     });
 
@@ -717,7 +722,7 @@ describe("bracket matching", () => {
       it("moves the cursor to before the ending pair", async () => {
         editor.moveToEndOfLine();
         await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-        expect(editor.getCursorBufferPosition()).toEqual([12, 0]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [12, 0]);
       });
     });
 
@@ -725,7 +730,7 @@ describe("bracket matching", () => {
       it("moves the cursor to after the starting pair", async () => {
         editor.setCursorBufferPosition([12, 0]);
         await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 29]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 29]);
       });
     });
 
@@ -733,7 +738,7 @@ describe("bracket matching", () => {
       it("moves the cursor to before the starting pair", async () => {
         editor.setCursorBufferPosition([12, 1]);
         await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 28]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 28]);
       });
     });
 
@@ -742,7 +747,7 @@ describe("bracket matching", () => {
         it("moves the cursor to before the enclosing brace", async () => {
           editor.setCursorBufferPosition([11, 2]);
           await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-          expect(editor.getCursorBufferPosition()).toEqual([0, 28]);
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 28]);
         });
       });
 
@@ -750,7 +755,7 @@ describe("bracket matching", () => {
         it("moves the cursor to before the enclosing brace", async () => {
           editor.setCursorBufferPosition([2, 14]);
           await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-          expect(editor.getCursorBufferPosition()).toEqual([2, 7]);
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [2, 7]);
         });
       });
 
@@ -761,7 +766,7 @@ describe("bracket matching", () => {
           // leaves the cursor where it was, which is indistinguishable from
           // tag matching being broken.
           beforeEach(async () => {
-            await lumine.workspace.open(path.join(__dirname, "fixtures", "sample.xml"));
+            await lumine.workspace.open(path.join(__dirname, "../../spec/fixtures", "sample.xml"));
 
             editor = lumine.workspace.getActiveTextEditor();
             editorElement = lumine.views.getView(editor);
@@ -777,7 +782,7 @@ describe("bracket matching", () => {
             it("moves the cursor to the starting tag", async () => {
               editor.setCursorBufferPosition([5, 10]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([4, 9]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [4, 9]);
             });
           });
 
@@ -785,43 +790,43 @@ describe("bracket matching", () => {
             it("moves the cursor to the end </tag>", async () => {
               editor.setCursorBufferPosition([1, 2]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([15, 2]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [15, 2]);
 
               editor.setCursorBufferPosition([1, 3]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([15, 4]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [15, 4]);
 
               editor.setCursorBufferPosition([1, 4]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([15, 5]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [15, 5]);
 
               editor.setCursorBufferPosition([1, 5]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([15, 6]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [15, 6]);
 
               editor.setCursorBufferPosition([1, 6]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([15, 7]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [15, 7]);
 
               editor.setCursorBufferPosition([1, 7]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([15, 8]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [15, 8]);
 
               editor.setCursorBufferPosition([1, 8]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([15, 8]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [15, 8]);
 
               editor.setCursorBufferPosition([1, 9]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([15, 8]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [15, 8]);
 
               editor.setCursorBufferPosition([1, 10]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([15, 8]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [15, 8]);
 
               editor.setCursorBufferPosition([1, 16]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([15, 8]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [15, 8]);
             });
           });
 
@@ -829,35 +834,35 @@ describe("bracket matching", () => {
             it("moves the cursor to the start <tag>", async () => {
               editor.setCursorBufferPosition([15, 2]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([1, 2]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 2]);
 
               editor.setCursorBufferPosition([15, 3]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([1, 3]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 3]);
 
               editor.setCursorBufferPosition([15, 4]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([1, 3]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 3]);
 
               editor.setCursorBufferPosition([15, 5]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([1, 4]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 4]);
 
               editor.setCursorBufferPosition([15, 6]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([1, 5]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 5]);
 
               editor.setCursorBufferPosition([15, 7]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([1, 6]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 6]);
 
               editor.setCursorBufferPosition([15, 8]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([1, 7]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 7]);
 
               editor.setCursorBufferPosition([15, 9]);
               await dispatchAndWait(editorElement, "bracket-matcher:go-to-matching-bracket");
-              expect(editor.getCursorBufferPosition()).toEqual([1, 7]);
+              assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 7]);
             });
           });
         });
@@ -870,7 +875,7 @@ describe("bracket matching", () => {
       it("moves the cursor to before the enclosing brace", async () => {
         editor.setCursorBufferPosition([11, 2]);
         await dispatchAndWait(editorElement, "bracket-matcher:go-to-enclosing-bracket");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 28]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 28]);
       });
     });
 
@@ -878,7 +883,7 @@ describe("bracket matching", () => {
       it("moves the cursor to before the enclosing brace", async () => {
         editor.setCursorBufferPosition([2, 14]);
         await dispatchAndWait(editorElement, "bracket-matcher:go-to-enclosing-bracket");
-        expect(editor.getCursorBufferPosition()).toEqual([2, 7]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [2, 7]);
       });
     });
 
@@ -886,7 +891,7 @@ describe("bracket matching", () => {
       it("does not do anything", async () => {
         editor.setCursorBufferPosition([0, 3]);
         await dispatchAndWait(editorElement, "bracket-matcher:go-to-enclosing-bracket");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 3]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 3]);
       });
     });
   });
@@ -896,7 +901,7 @@ describe("bracket matching", () => {
       it("selects the text inside the brackets", async () => {
         editor.setCursorBufferPosition([0, 28]);
         await dispatchAndWait(editorElement, "bracket-matcher:select-inside-brackets");
-        expect(editor.getSelectedBufferRange()).toEqual([
+        assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 29],
           [12, 0],
         ]);
@@ -907,7 +912,7 @@ describe("bracket matching", () => {
       it("selects the text inside the brackets", async () => {
         editor.setCursorBufferPosition([1, 30]);
         await dispatchAndWait(editorElement, "bracket-matcher:select-inside-brackets");
-        expect(editor.getSelectedBufferRange()).toEqual([
+        assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [1, 30],
           [9, 2],
         ]);
@@ -918,7 +923,7 @@ describe("bracket matching", () => {
       it("selects the text for the closest outer brackets", async () => {
         editor.setCursorBufferPosition([6, 6]);
         await dispatchAndWait(editorElement, "bracket-matcher:select-inside-brackets");
-        expect(editor.getSelectedBufferRange()).toEqual([
+        assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [4, 29],
           [7, 4],
         ]);
@@ -932,11 +937,11 @@ describe("bracket matching", () => {
 
         const start = Date.now();
         await dispatchAndWait(editorElement, "bracket-matcher:select-inside-brackets");
-        expect(editor.getSelectedBufferRange()).toEqual([
+        assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 500],
           [0, 500],
         ]);
-        expect(Date.now() - start).toBeLessThan(5000);
+        assert.ok(Date.now() - start < 5000);
       });
     });
 
@@ -950,7 +955,9 @@ describe("bracket matching", () => {
     describe("when there are multiple cursors", () => {
       beforeEach(async () => {
         await lumine.packages.activatePackage("language-gfm");
-        await lumine.workspace.open(path.join(__dirname, "fixtures", "multiplecursor.md"));
+        await lumine.workspace.open(
+          path.join(__dirname, "../../spec/fixtures", "multiplecursor.md"),
+        );
         editor = lumine.workspace.getActiveTextEditor();
         editorElement = lumine.views.getView(editor);
         await editor.languageMode.ready;
@@ -965,9 +972,9 @@ describe("bracket matching", () => {
 
         await dispatchAndWait(editorElement, "bracket-matcher:select-inside-brackets");
 
-        const selectedRanges = editor.getSelectedBufferRanges();
-        expect(selectedRanges.length).toBe(6);
-        expect(selectedRanges).toEqual([
+        const selectedRanges = editor.getSelectedBufferRanges().map((range) => range.serialize());
+        assert.equal(selectedRanges.length, 6);
+        assert.deepEqual(selectedRanges, [
           [
             [0, 0],
             [0, 0],
@@ -1002,7 +1009,7 @@ describe("bracket matching", () => {
         // scopeName, so both iterations were testing whichever grammar
         // sample.xml happened to select, rather than the two named ones.
         beforeEach(async () => {
-          await lumine.workspace.open(path.join(__dirname, "fixtures", "sample.xml"));
+          await lumine.workspace.open(path.join(__dirname, "../../spec/fixtures", "sample.xml"));
 
           editor = lumine.workspace.getActiveTextEditor();
           editorElement = lumine.views.getView(editor);
@@ -1018,7 +1025,7 @@ describe("bracket matching", () => {
           it("selects the text inside the starting/closing tag", async () => {
             editor.setCursorBufferPosition([4, 9]);
             await dispatchAndWait(editorElement, "bracket-matcher:select-inside-brackets");
-            expect(editor.getSelectedBufferRange()).toEqual([
+            assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
               [4, 13],
               [6, 8],
             ]);
@@ -1029,7 +1036,7 @@ describe("bracket matching", () => {
           it("selects the text inside the starting/closing tag", async () => {
             editor.setCursorBufferPosition([14, 9]);
             await dispatchAndWait(editorElement, "bracket-matcher:select-inside-brackets");
-            expect(editor.getSelectedBufferRange()).toEqual([
+            assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
               [10, 9],
               [14, 4],
             ]);
@@ -1040,7 +1047,7 @@ describe("bracket matching", () => {
           it("selects the text inside the starting/closing tag", async () => {
             editor.setCursorBufferPosition([12, 8]);
             await dispatchAndWait(editorElement, "bracket-matcher:select-inside-brackets");
-            expect(editor.getSelectedBufferRange()).toEqual([
+            assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
               [11, 11],
               [13, 6],
             ]);
@@ -1050,7 +1057,7 @@ describe("bracket matching", () => {
         it("does not select attributes inside tags", async () => {
           editor.setCursorBufferPosition([1, 10]);
           await dispatchAndWait(editorElement, "bracket-matcher:select-inside-brackets");
-          expect(editor.getSelectedBufferRange()).toEqual([
+          assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
             [1, 17],
             [15, 2],
           ]);
@@ -1064,8 +1071,8 @@ describe("bracket matching", () => {
       it("performs a regular backspace action", async () => {
         editor.setCursorBufferPosition([0, 1]);
         await dispatchAndWait(editorElement, "bracket-matcher:remove-matching-brackets");
-        expect(editor.lineTextForBufferRow(0)).toEqual("ar quicksort = function () {");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 0]);
+        assert.deepEqual(editor.lineTextForBufferRow(0), "ar quicksort = function () {");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 0]);
       });
     });
 
@@ -1073,10 +1080,11 @@ describe("bracket matching", () => {
       it("performs a regular backspace action", async () => {
         editor.setCursorBufferPosition([12, 0]);
         await dispatchAndWait(editorElement, "bracket-matcher:remove-matching-brackets");
-        expect(editor.lineTextForBufferRow(11)).toEqual(
+        assert.deepEqual(
+          editor.lineTextForBufferRow(11),
           "  return sort(Array.apply(this, arguments));};",
         );
-        expect(editor.getCursorBufferPosition()).toEqual([11, 44]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [11, 44]);
       });
     });
 
@@ -1084,8 +1092,8 @@ describe("bracket matching", () => {
       it("performs a regular backspace action", async () => {
         editor.setCursorBufferPosition([0, 28]);
         await dispatchAndWait(editorElement, "bracket-matcher:remove-matching-brackets");
-        expect(editor.lineTextForBufferRow(0)).toEqual("var quicksort = function (){");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 27]);
+        assert.deepEqual(editor.lineTextForBufferRow(0), "var quicksort = function (){");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 27]);
       });
     });
 
@@ -1093,8 +1101,8 @@ describe("bracket matching", () => {
       it("performs a regular backspace action", async () => {
         editor.setCursorBufferPosition([7, 4]);
         await dispatchAndWait(editorElement, "bracket-matcher:remove-matching-brackets");
-        expect(editor.lineTextForBufferRow(7)).toEqual("  }");
-        expect(editor.getCursorBufferPosition()).toEqual([7, 2]);
+        assert.deepEqual(editor.lineTextForBufferRow(7), "  }");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [7, 2]);
       });
     });
 
@@ -1102,9 +1110,9 @@ describe("bracket matching", () => {
       it("removes both pairs", async () => {
         editor.setCursorBufferPosition([0, 29]);
         await dispatchAndWait(editorElement, "bracket-matcher:remove-matching-brackets");
-        expect(editor.lineTextForBufferRow(0)).toEqual("var quicksort = function () ");
-        expect(editor.lineTextForBufferRow(12)).toEqual(";");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 28]);
+        assert.deepEqual(editor.lineTextForBufferRow(0), "var quicksort = function () ");
+        assert.deepEqual(editor.lineTextForBufferRow(12), ";");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 28]);
       });
     });
 
@@ -1112,9 +1120,9 @@ describe("bracket matching", () => {
       it("removes both pairs", async () => {
         editor.setCursorBufferPosition([7, 5]);
         await dispatchAndWait(editorElement, "bracket-matcher:remove-matching-brackets");
-        expect(editor.lineTextForBufferRow(4)).toEqual("    while(items.length > 0) ");
-        expect(editor.lineTextForBufferRow(7)).toEqual("    ");
-        expect(editor.getCursorBufferPosition()).toEqual([7, 4]);
+        assert.deepEqual(editor.lineTextForBufferRow(4), "    while(items.length > 0) ");
+        assert.deepEqual(editor.lineTextForBufferRow(7), "    ");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [7, 4]);
       });
     });
 
@@ -1122,10 +1130,11 @@ describe("bracket matching", () => {
       it("removes both pairs", async () => {
         editor.setCursorBufferPosition([11, 14]);
         await dispatchAndWait(editorElement, "bracket-matcher:remove-matching-brackets");
-        expect(editor.lineTextForBufferRow(11)).toEqual(
+        assert.deepEqual(
+          editor.lineTextForBufferRow(11),
           "  return sortArray.apply(this, arguments);",
         );
-        expect(editor.getCursorBufferPosition()).toEqual([11, 13]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [11, 13]);
       });
     });
 
@@ -1133,10 +1142,11 @@ describe("bracket matching", () => {
       it("removes both pairs", async () => {
         editor.setCursorBufferPosition([11, 43]);
         await dispatchAndWait(editorElement, "bracket-matcher:remove-matching-brackets");
-        expect(editor.lineTextForBufferRow(11)).toEqual(
+        assert.deepEqual(
+          editor.lineTextForBufferRow(11),
           "  return sortArray.apply(this, arguments);",
         );
-        expect(editor.getCursorBufferPosition()).toEqual([11, 41]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [11, 41]);
       });
     });
 
@@ -1147,10 +1157,11 @@ describe("bracket matching", () => {
           [11, 14],
         ]);
         await dispatchAndWait(editorElement, "bracket-matcher:remove-matching-brackets");
-        expect(editor.lineTextForBufferRow(11)).toEqual(
+        assert.deepEqual(
+          editor.lineTextForBufferRow(11),
           "  return sortArray.apply(this, arguments);",
         );
-        expect(editor.getCursorBufferPosition()).toEqual([11, 13]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [11, 13]);
       });
     });
 
@@ -1161,10 +1172,11 @@ describe("bracket matching", () => {
           [11, 43],
         ]);
         await dispatchAndWait(editorElement, "bracket-matcher:remove-matching-brackets");
-        expect(editor.lineTextForBufferRow(11)).toEqual(
+        assert.deepEqual(
+          editor.lineTextForBufferRow(11),
           "  return sortArray.apply(this, arguments);",
         );
-        expect(editor.getCursorBufferPosition()).toEqual([11, 41]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [11, 41]);
       });
     });
   });
@@ -1179,7 +1191,7 @@ describe("bracket matching", () => {
         editor.insertText('"woah(');
         editor.selectAll();
         await dispatchAndWait(editorElement, "bracket-matcher:remove-brackets-from-selection");
-        expect(editor.buffer.getText()).toBe('"woah(');
+        assert.equal(editor.buffer.getText(), '"woah(');
       });
     });
 
@@ -1195,11 +1207,11 @@ describe("bracket matching", () => {
         });
 
         it("removes the brackets", () => {
-          expect(editor.buffer.getText()).toBe("it does something, :meta => true");
+          assert.equal(editor.buffer.getText(), "it does something, :meta => true");
         });
 
         it("selects the newly unbracketed text", () => {
-          expect(editor.getSelectedText()).toBe("does something");
+          assert.equal(editor.getSelectedText(), "does something");
         });
       });
 
@@ -1214,11 +1226,11 @@ describe("bracket matching", () => {
         });
 
         it("removes the brackets", () => {
-          expect(editor.buffer.getText()).toBe('it "does something" do\nend');
+          assert.equal(editor.buffer.getText(), 'it "does something" do\nend');
         });
 
         it("selects the newly unbracketed text", () => {
-          expect(editor.getSelectedText()).toBe('"does something" do\nend');
+          assert.equal(editor.getSelectedText(), '"does something" do\nend');
         });
       });
     });
@@ -1235,7 +1247,7 @@ describe("bracket matching", () => {
       it("does not insert a matching bracket", async () => {
         editor.insertText("woah(");
         await editorReady(languageMode);
-        expect(editor.buffer.getText()).toBe("woah(");
+        assert.equal(editor.buffer.getText(), "woah(");
       });
     });
 
@@ -1245,7 +1257,7 @@ describe("bracket matching", () => {
         editor.setCursorBufferPosition([0, 1]);
         editor.insertText("(");
 
-        expect(editor.buffer.getText()).toBe("a(b");
+        assert.equal(editor.buffer.getText(), "a(b");
       });
     });
 
@@ -1255,8 +1267,8 @@ describe("bracket matching", () => {
         editor.buffer.setText("}");
         editor.setCursorBufferPosition([0, 0]);
         editor.insertText("{");
-        expect(buffer.lineForRow(0)).toBe("{}");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+        assert.equal(buffer.lineForRow(0), "{}");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
       });
     });
 
@@ -1269,8 +1281,8 @@ describe("bracket matching", () => {
         editor.buffer.setText("}");
         editor.setCursorBufferPosition([0, 0]);
         editor.insertText("{");
-        expect(buffer.lineForRow(0)).toBe("{}");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+        assert.equal(buffer.lineForRow(0), "{}");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
       });
     });
 
@@ -1282,8 +1294,8 @@ describe("bracket matching", () => {
         lumine.config.set("bracket-matcher.autocompleteCharacters", ["<>"]);
         editor.setCursorBufferPosition([0, 0]);
         await editor.insertText("<");
-        expect(buffer.lineForRow(0)).toBe("<>");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+        assert.equal(buffer.lineForRow(0), "<>");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
       });
     });
 
@@ -1294,8 +1306,8 @@ describe("bracket matching", () => {
         });
         editor.setCursorBufferPosition([0, 0]);
         await editor.insertText("<");
-        expect(buffer.lineForRow(0)).toBe("<>");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+        assert.equal(buffer.lineForRow(0), "<>");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
       });
 
       it("emits a buffer change event after the cursor is in place", async () => {
@@ -1305,13 +1317,13 @@ describe("bracket matching", () => {
 
         let lastPosition = null;
         editor.getBuffer().onDidChange(() => {
-          expect(lastPosition).toBeNull();
+          assert.equal(lastPosition, null);
           lastPosition = editor.getLastCursor().getBufferPosition();
         });
 
         editor.setCursorBufferPosition([0, 0]);
         await editor.insertText("<");
-        expect(lastPosition).toEqual([0, 1]);
+        assert.deepEqual(lastPosition.serialize(), [0, 1]);
       });
     });
 
@@ -1324,7 +1336,7 @@ describe("bracket matching", () => {
         editor.addCursorAtBufferPosition([0, 1]);
         editor.insertText(")");
 
-        expect(editor.buffer.getText()).toBe("())\na)b\n[)]\n1)2");
+        assert.equal(editor.buffer.getText(), "())\na)b\n[)]\n1)2");
       });
     });
 
@@ -1333,8 +1345,8 @@ describe("bracket matching", () => {
         editor.buffer.setText("}");
         editor.setCursorBufferPosition([0, 0]);
         editor.insertText("{");
-        expect(buffer.lineForRow(0)).toBe("{}}");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+        assert.equal(buffer.lineForRow(0), "{}}");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
       });
     });
 
@@ -1342,28 +1354,28 @@ describe("bracket matching", () => {
       it("inserts a closing bracket after an opening bracket is inserted", () => {
         editor.buffer.setText("");
         editor.insertText("{");
-        expect(buffer.lineForRow(0)).toBe("{}");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+        assert.equal(buffer.lineForRow(0), "{}");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
 
         editor.buffer.setText("");
         editor.insertText("(");
-        expect(buffer.lineForRow(0)).toBe("()");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+        assert.equal(buffer.lineForRow(0), "()");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
 
         editor.buffer.setText("");
         editor.insertText("[");
-        expect(buffer.lineForRow(0)).toBe("[]");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+        assert.equal(buffer.lineForRow(0), "[]");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
 
         editor.buffer.setText("");
         editor.insertText('"');
-        expect(buffer.lineForRow(0)).toBe('""');
-        expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+        assert.equal(buffer.lineForRow(0), '""');
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
 
         editor.buffer.setText("");
         editor.insertText("'");
-        expect(buffer.lineForRow(0)).toBe("''");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+        assert.equal(buffer.lineForRow(0), "''");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
       });
     });
 
@@ -1374,7 +1386,7 @@ describe("bracket matching", () => {
         editor.insertText("\\");
         editor.insertText('"');
         editor.insertText('"');
-        expect(buffer.lineForRow(0)).toBe('"\\""');
+        assert.equal(buffer.lineForRow(0), '"\\""');
       });
     });
 
@@ -1385,7 +1397,7 @@ describe("bracket matching", () => {
         editor.insertText("\\");
         editor.insertText("\\");
         editor.insertText('"');
-        expect(buffer.lineForRow(0)).toBe('"\\\\"');
+        assert.equal(buffer.lineForRow(0), '"\\\\"');
       });
     });
 
@@ -1397,7 +1409,7 @@ describe("bracket matching", () => {
         editor.insertText("\\");
         editor.insertText("\\");
         editor.insertText('"');
-        expect(buffer.lineForRow(0)).toBe('"\\\\\\""');
+        assert.equal(buffer.lineForRow(0), '"\\\\\\""');
 
         editor.buffer.setText("");
         editor.insertText('"');
@@ -1406,7 +1418,7 @@ describe("bracket matching", () => {
         editor.insertText("\\");
         editor.insertText("\\");
         editor.insertText('"');
-        expect(buffer.lineForRow(0)).toBe('"\\\\\\\\"');
+        assert.equal(buffer.lineForRow(0), '"\\\\\\\\"');
       });
     });
 
@@ -1416,34 +1428,34 @@ describe("bracket matching", () => {
           editor.insertText("()x");
           editor.setCursorBufferPosition([0, 1]);
           editor.insertText(")");
-          expect(buffer.lineForRow(0)).toBe("())x");
-          expect(editor.getCursorBufferPosition().column).toBe(2);
+          assert.equal(buffer.lineForRow(0), "())x");
+          assert.equal(editor.getCursorBufferPosition().column, 2);
         });
       });
 
       describe("when the closing bracket was automatically inserted from inserting an opening bracket", () => {
         it("only moves cursor over the closing bracket one time", () => {
           editor.insertText("(");
-          expect(buffer.lineForRow(0)).toBe("()");
+          assert.equal(buffer.lineForRow(0), "()");
           editor.setCursorBufferPosition([0, 1]);
           editor.insertText(")");
-          expect(buffer.lineForRow(0)).toBe("()");
-          expect(editor.getCursorBufferPosition()).toEqual([0, 2]);
+          assert.equal(buffer.lineForRow(0), "()");
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 2]);
 
           editor.setCursorBufferPosition([0, 1]);
           editor.insertText(")");
-          expect(buffer.lineForRow(0)).toBe("())");
-          expect(editor.getCursorBufferPosition()).toEqual([0, 2]);
+          assert.equal(buffer.lineForRow(0), "())");
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 2]);
         });
 
         it("moves cursor over the closing bracket after other text is inserted", () => {
           editor.insertText("(");
           editor.insertText("ok cool");
-          expect(buffer.lineForRow(0)).toBe("(ok cool)");
+          assert.equal(buffer.lineForRow(0), "(ok cool)");
           editor.setCursorBufferPosition([0, 8]);
           editor.insertText(")");
-          expect(buffer.lineForRow(0)).toBe("(ok cool)");
-          expect(editor.getCursorBufferPosition()).toEqual([0, 9]);
+          assert.equal(buffer.lineForRow(0), "(ok cool)");
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 9]);
         });
 
         it("works with nested brackets", () => {
@@ -1451,33 +1463,33 @@ describe("bracket matching", () => {
           editor.insertText("1");
           editor.insertText("(");
           editor.insertText("2");
-          expect(buffer.lineForRow(0)).toBe("(1(2))");
+          assert.equal(buffer.lineForRow(0), "(1(2))");
           editor.setCursorBufferPosition([0, 4]);
           editor.insertText(")");
-          expect(buffer.lineForRow(0)).toBe("(1(2))");
-          expect(editor.getCursorBufferPosition()).toEqual([0, 5]);
+          assert.equal(buffer.lineForRow(0), "(1(2))");
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 5]);
           editor.insertText(")");
-          expect(buffer.lineForRow(0)).toBe("(1(2))");
-          expect(editor.getCursorBufferPosition()).toEqual([0, 6]);
+          assert.equal(buffer.lineForRow(0), "(1(2))");
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 6]);
         });
 
         it("works with mixed brackets", () => {
           editor.insertText("(");
           editor.insertText("}");
-          expect(buffer.lineForRow(0)).toBe("(})");
+          assert.equal(buffer.lineForRow(0), "(})");
           editor.insertText(")");
-          expect(buffer.lineForRow(0)).toBe("(})");
-          expect(editor.getCursorBufferPosition()).toEqual([0, 3]);
+          assert.equal(buffer.lineForRow(0), "(})");
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 3]);
         });
 
         it("closes brackets with the same begin/end character correctly", () => {
           editor.insertText('"');
           editor.insertText("ok");
-          expect(buffer.lineForRow(0)).toBe('"ok"');
-          expect(editor.getCursorBufferPosition()).toEqual([0, 3]);
+          assert.equal(buffer.lineForRow(0), '"ok"');
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 3]);
           editor.insertText('"');
-          expect(buffer.lineForRow(0)).toBe('"ok"');
-          expect(editor.getCursorBufferPosition()).toEqual([0, 4]);
+          assert.equal(buffer.lineForRow(0), '"ok"');
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 4]);
         });
       });
     });
@@ -1489,12 +1501,12 @@ describe("bracket matching", () => {
         editor.selectToTop();
         editor.selectAll();
         editor.insertText("(");
-        expect(buffer.getText()).toBe("(text)");
-        expect(editor.getSelectedBufferRange()).toEqual([
+        assert.equal(buffer.getText(), "(text)");
+        assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 1],
           [0, 5],
         ]);
-        expect(editor.getLastSelection().isReversed()).toBeTruthy();
+        assert.ok(editor.getLastSelection().isReversed());
       });
 
       describe("when the bracket-matcher.wrapSelectionsInBrackets is falsy globally", () => {
@@ -1505,8 +1517,8 @@ describe("bracket matching", () => {
           editor.selectToTop();
           editor.selectAll();
           editor.insertText("(");
-          expect(buffer.getText()).toBe("(");
-          expect(editor.getSelectedBufferRange()).toEqual([
+          assert.equal(buffer.getText(), "(");
+          assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
             [0, 1],
             [0, 1],
           ]);
@@ -1524,8 +1536,8 @@ describe("bracket matching", () => {
           editor.selectToTop();
           editor.selectAll();
           editor.insertText("(");
-          expect(buffer.getText()).toBe("(");
-          expect(editor.getSelectedBufferRange()).toEqual([
+          assert.equal(buffer.getText(), "(");
+          assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
             [0, 1],
             [0, 1],
           ]);
@@ -1540,12 +1552,12 @@ describe("bracket matching", () => {
         editor.selectToTop();
         editor.selectAll();
         editor.insertText("(");
-        expect("(text\nabcd)").toBe(buffer.getText());
-        expect(editor.getSelectedBufferRange()).toEqual([
+        assert.equal("(text\nabcd)", buffer.getText());
+        assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 1],
           [1, 4],
         ]);
-        expect(editor.getLastSelection().isReversed()).toBeTruthy();
+        assert.ok(editor.getLastSelection().isReversed());
       });
 
       describe("when there are multiple selections", () => {
@@ -1567,24 +1579,27 @@ describe("bracket matching", () => {
           ]);
 
           editor.insertText('"');
-          expect(editor.getSelectedBufferRanges()).toEqual([
+          assert.deepEqual(
+            editor.getSelectedBufferRanges().map((range) => range.serialize()),
             [
-              [0, 3],
-              [0, 4],
+              [
+                [0, 3],
+                [0, 4],
+              ],
+              [
+                [1, 1],
+                [1, 2],
+              ],
+              [
+                [2, 3],
+                [2, 4],
+              ],
             ],
-            [
-              [1, 1],
-              [1, 2],
-            ],
-            [
-              [2, 3],
-              [2, 4],
-            ],
-          ]);
+          );
 
-          expect(buffer.lineForRow(0)).toBe('a "b"');
-          expect(buffer.lineForRow(1)).toBe('"b" c');
-          expect(buffer.lineForRow(2)).toBe('c "b"');
+          assert.equal(buffer.lineForRow(0), 'a "b"');
+          assert.equal(buffer.lineForRow(1), '"b" c');
+          assert.equal(buffer.lineForRow(2), 'c "b"');
         });
       });
     });
@@ -1595,12 +1610,12 @@ describe("bracket matching", () => {
           editor.buffer.setText("abc");
           editor.moveToEndOfLine();
           editor.insertText('"');
-          expect(editor.getText()).toBe('abc"');
+          assert.equal(editor.getText(), 'abc"');
 
           editor.buffer.setText("abc");
           editor.moveToEndOfLine();
           editor.insertText("'");
-          expect(editor.getText()).toBe("abc'");
+          assert.equal(editor.getText(), "abc'");
         });
       });
 
@@ -1609,32 +1624,32 @@ describe("bracket matching", () => {
           editor.buffer.setText("\\");
           editor.moveToEndOfLine();
           editor.insertText('"');
-          expect(editor.getText()).toBe('\\"');
+          assert.equal(editor.getText(), '\\"');
 
           editor.buffer.setText("\\");
           editor.moveToEndOfLine();
           editor.insertText("'");
-          expect(editor.getText()).toBe("\\'");
+          assert.equal(editor.getText(), "\\'");
 
           editor.buffer.setText('"\\"');
           editor.moveToEndOfLine();
           editor.insertText('"');
-          expect(editor.getText()).toBe('"\\""');
+          assert.equal(editor.getText(), '"\\""');
 
           editor.buffer.setText("\"\\'");
           editor.moveToEndOfLine();
           editor.insertText('"');
-          expect(editor.getText()).toBe('"\\\'"');
+          assert.equal(editor.getText(), '"\\\'"');
 
           editor.buffer.setText("'\\\"");
           editor.moveToEndOfLine();
           editor.insertText("'");
-          expect(editor.getText()).toBe("'\\\"'");
+          assert.equal(editor.getText(), "'\\\"'");
 
           editor.buffer.setText("'\\'");
           editor.moveToEndOfLine();
           editor.insertText("'");
-          expect(editor.getText()).toBe("'\\''");
+          assert.equal(editor.getText(), "'\\''");
         });
       });
 
@@ -1643,12 +1658,12 @@ describe("bracket matching", () => {
           editor.buffer.setText('"\\\\"');
           editor.moveToEndOfLine();
           editor.insertText('"');
-          expect(editor.getText()).toBe('"\\\\""');
+          assert.equal(editor.getText(), '"\\\\""');
 
           editor.buffer.setText("'\\\\'");
           editor.moveToEndOfLine();
           editor.insertText("'");
-          expect(editor.getText()).toBe("'\\\\''");
+          assert.equal(editor.getText(), "'\\\\''");
         });
       });
 
@@ -1657,32 +1672,32 @@ describe("bracket matching", () => {
           editor.buffer.setText("\\\\\\");
           editor.moveToEndOfLine();
           editor.insertText('"');
-          expect(editor.getText()).toBe('\\\\\\"');
+          assert.equal(editor.getText(), '\\\\\\"');
 
           editor.buffer.setText("\\\\\\");
           editor.moveToEndOfLine();
           editor.insertText("'");
-          expect(editor.getText()).toBe("\\\\\\'");
+          assert.equal(editor.getText(), "\\\\\\'");
 
           editor.buffer.setText('"\\\\\\"');
           editor.moveToEndOfLine();
           editor.insertText('"');
-          expect(editor.getText()).toBe('"\\\\\\""');
+          assert.equal(editor.getText(), '"\\\\\\""');
 
           editor.buffer.setText("\"\\\\\\'");
           editor.moveToEndOfLine();
           editor.insertText('"');
-          expect(editor.getText()).toBe('"\\\\\\\'"');
+          assert.equal(editor.getText(), '"\\\\\\\'"');
 
           editor.buffer.setText("'\\\\\\\"");
           editor.moveToEndOfLine();
           editor.insertText("'");
-          expect(editor.getText()).toBe("'\\\\\\\"'");
+          assert.equal(editor.getText(), "'\\\\\\\"'");
 
           editor.buffer.setText("'\\\\\\'");
           editor.moveToEndOfLine();
           editor.insertText("'");
-          expect(editor.getText()).toBe("'\\\\\\''");
+          assert.equal(editor.getText(), "'\\\\\\''");
         });
       });
 
@@ -1691,22 +1706,22 @@ describe("bracket matching", () => {
           editor.buffer.setText("''");
           editor.moveToEndOfLine();
           editor.insertText("'");
-          expect(editor.getText()).toBe("'''");
+          assert.equal(editor.getText(), "'''");
 
           editor.buffer.setText('""');
           editor.moveToEndOfLine();
           editor.insertText('"');
-          expect(editor.getText()).toBe('"""');
+          assert.equal(editor.getText(), '"""');
 
           editor.buffer.setText("``");
           editor.moveToEndOfLine();
           editor.insertText("`");
-          expect(editor.getText()).toBe("```");
+          assert.equal(editor.getText(), "```");
 
           editor.buffer.setText("''");
           editor.moveToEndOfLine();
           editor.insertText('"');
-          expect(editor.getText()).toBe("''\"\"");
+          assert.equal(editor.getText(), "''\"\"");
         });
       });
 
@@ -1715,8 +1730,8 @@ describe("bracket matching", () => {
           editor.buffer.setText("ab@");
           editor.moveToEndOfLine();
           editor.insertText('"');
-          expect(editor.getText()).toBe('ab@""');
-          expect(editor.getCursorBufferPosition()).toEqual([0, 4]);
+          assert.equal(editor.getText(), 'ab@""');
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 4]);
         });
       });
 
@@ -1724,8 +1739,8 @@ describe("bracket matching", () => {
         it("automatically inserts the closing quote", () => {
           editor.buffer.setText("");
           editor.insertText('"');
-          expect(editor.getText()).toBe('""');
-          expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+          assert.equal(editor.getText(), '""');
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
         });
       });
 
@@ -1733,8 +1748,8 @@ describe("bracket matching", () => {
         it("does not automatically insert the closing quote", () => {
           editor.buffer.setText("");
           editor.insertText('"', { select: true });
-          expect(editor.getText()).toBe('"');
-          expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+          assert.equal(editor.getText(), '"');
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
         });
       });
 
@@ -1742,8 +1757,8 @@ describe("bracket matching", () => {
         it("does not automatically insert the closing quote", () => {
           editor.buffer.setText("");
           editor.insertText('"', { undo: "skip" });
-          expect(editor.getText()).toBe('"');
-          expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+          assert.equal(editor.getText(), '"');
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
         });
       });
     });
@@ -1753,25 +1768,25 @@ describe("bracket matching", () => {
         editor.insertText("void main() ");
         editor.insertText("{");
         await editorReady(languageMode);
-        expect(editor.getText()).toBe("void main() {}");
+        assert.equal(editor.getText(), "void main() {}");
         editor.insertNewline();
         await waitForMatching(editor);
-        expect(editor.getCursorBufferPosition()).toEqual([1, 2]);
-        expect(buffer.lineForRow(1)).toBe("  ");
-        expect(buffer.lineForRow(2)).toBe("}");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 2]);
+        assert.equal(buffer.lineForRow(1), "  ");
+        assert.equal(buffer.lineForRow(2), "}");
 
         editor.setText("void main() ");
         editor.insertText("{");
         await editorReady(languageMode);
-        expect(editor.getText()).toBe("void main() {}");
+        assert.equal(editor.getText(), "void main() {}");
         await editor.indentSelectedRows();
-        expect(editor.getText()).toBe("  void main() {}");
+        assert.equal(editor.getText(), "  void main() {}");
         await editorReady(languageMode);
         editor.insertNewline();
         await waitForMatching(editor);
-        expect(editor.getCursorBufferPosition()).toEqual([1, 4]);
-        expect(buffer.lineForRow(1)).toBe("    ");
-        expect(buffer.lineForRow(2)).toBe("  }");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 4]);
+        assert.equal(buffer.lineForRow(1), "    ");
+        assert.equal(buffer.lineForRow(2), "  }");
       });
 
       describe("when undo is triggered", () => {
@@ -1780,7 +1795,7 @@ describe("bracket matching", () => {
           editor.insertText("{");
           editor.insertNewline();
           editor.undo();
-          expect(editor.getText()).toBe("void main() {}");
+          assert.equal(editor.getText(), "void main() {}");
         });
       });
 
@@ -1792,11 +1807,11 @@ describe("bracket matching", () => {
         it("does not auto-indent the empty line and closing bracket", () => {
           editor.insertText("  void main() ");
           editor.insertText("{");
-          expect(editor.getText()).toBe("  void main() {}");
+          assert.equal(editor.getText(), "  void main() {}");
           editor.insertNewline();
-          expect(editor.getCursorBufferPosition()).toEqual([1, 0]);
-          expect(buffer.lineForRow(1)).toBe("");
-          expect(buffer.lineForRow(2)).toBe("}");
+          assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 0]);
+          assert.equal(buffer.lineForRow(1), "");
+          assert.equal(buffer.lineForRow(2), "}");
         });
       });
     });
@@ -1815,37 +1830,37 @@ describe("bracket matching", () => {
           editor.insertText("foo = ");
           editor.insertText('"');
           await insertTextAndWait("#");
-          expect(editor.getText()).toBe('foo = "#{}"');
+          assert.equal(editor.getText(), 'foo = "#{}"');
           editor.undo();
-          expect(editor.getText()).toBe('foo = ""');
+          assert.equal(editor.getText(), 'foo = ""');
         });
 
         it("should not insert curly braces inside single-quoted string", async () => {
           editor.insertText("foo = ");
           editor.insertText("'");
           await insertTextAndWait("#");
-          expect(editor.getText()).toBe("foo = '#'");
+          assert.equal(editor.getText(), "foo = '#'");
         });
 
         it("should insert curly braces inside % string", async () => {
           editor.insertText("foo = %");
           editor.insertText("(");
           await insertTextAndWait("#");
-          expect(editor.getText()).toBe("foo = %(#{})");
+          assert.equal(editor.getText(), "foo = %(#{})");
         });
 
         it("should not insert curly braces inside non-interpolated % string", async () => {
           editor.insertText("foo = %q");
           editor.insertText("(");
           await insertTextAndWait("#");
-          expect(editor.getText()).toBe("foo = %q(#)");
+          assert.equal(editor.getText(), "foo = %q(#)");
         });
 
         it("should insert curly braces inside interpolated symbol", async () => {
           editor.insertText("foo = :");
           editor.insertText('"');
           await insertTextAndWait("#");
-          expect(editor.getText()).toBe('foo = :"#{}"');
+          assert.equal(editor.getText(), 'foo = :"#{}"');
         });
 
         it("wraps the selection in the interpolation brackets when the selection is a single line", async () => {
@@ -1857,16 +1872,16 @@ describe("bracket matching", () => {
 
           await insertTextAndWait("#");
           // coffeelint: disable=no_interpolation_in_single_quotes
-          expect(editor.getText()).toBe('foo = "a #{bar}"');
+          assert.equal(editor.getText(), 'foo = "a #{bar}"');
           // coffeelint: enable=no_interpolation_in_single_quotes
-          expect(editor.getSelectedBufferRange()).toEqual([
+          assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
             [0, 11],
             [0, 14],
           ]);
 
           editor.undo();
-          expect(editor.getText()).toBe('foo = "a bar"');
-          expect(editor.getSelectedBufferRange()).toEqual([
+          assert.equal(editor.getText(), 'foo = "a bar"');
+          assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
             [0, 9],
             [0, 12],
           ]);
@@ -1880,15 +1895,15 @@ describe("bracket matching", () => {
           ]);
 
           await insertTextAndWait("#");
-          expect(editor.getText()).toBe('foo = "a #{}"');
-          expect(editor.getSelectedBufferRange()).toEqual([
+          assert.equal(editor.getText(), 'foo = "a #{}"');
+          assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
             [0, 11],
             [0, 11],
           ]);
 
           editor.undo();
-          expect(editor.getText()).toBe('foo = "a bar"\nfoo = "a bar"');
-          expect(editor.getSelectedBufferRange()).toEqual([
+          assert.equal(editor.getText(), 'foo = "a bar"\nfoo = "a bar"');
+          assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
             [0, 9],
             [1, 12],
           ]);
@@ -1902,9 +1917,9 @@ describe("bracket matching", () => {
       buffer.setText("");
       editor.setCursorBufferPosition([0, 0]);
       editor.insertText("{");
-      expect(buffer.lineForRow(0)).toBe("{}");
+      assert.equal(buffer.lineForRow(0), "{}");
       editor.backspace();
-      expect(buffer.lineForRow(0)).toBe("");
+      assert.equal(buffer.lineForRow(0), "");
     });
 
     it("does not delete end bracket even if it directly precedes a begin bracket if autocomplete is turned off globally", () => {
@@ -1912,12 +1927,12 @@ describe("bracket matching", () => {
       buffer.setText("");
       editor.setCursorBufferPosition([0, 0]);
       editor.insertText("{");
-      expect(buffer.lineForRow(0)).toBe("{");
+      assert.equal(buffer.lineForRow(0), "{");
       editor.insertText("}");
-      expect(buffer.lineForRow(0)).toBe("{}");
+      assert.equal(buffer.lineForRow(0), "{}");
       editor.setCursorBufferPosition([0, 1]);
       editor.backspace();
-      expect(buffer.lineForRow(0)).toBe("}");
+      assert.equal(buffer.lineForRow(0), "}");
     });
 
     it("does not delete end bracket even if it directly precedes a begin bracket if autocomplete is turned off in scope", () => {
@@ -1928,19 +1943,19 @@ describe("bracket matching", () => {
       buffer.setText("");
       editor.setCursorBufferPosition([0, 0]);
       editor.insertText("{");
-      expect(buffer.lineForRow(0)).toBe("{");
+      assert.equal(buffer.lineForRow(0), "{");
       editor.insertText("}");
-      expect(buffer.lineForRow(0)).toBe("{}");
+      assert.equal(buffer.lineForRow(0), "{}");
       editor.setCursorBufferPosition([0, 1]);
       editor.backspace();
-      expect(buffer.lineForRow(0)).toBe("}");
+      assert.equal(buffer.lineForRow(0), "}");
     });
   });
 
   describe("bracket-matcher:close-tag", () => {
     beforeEach(async () => {
       await lumine.packages.activatePackage("language-html");
-      await lumine.workspace.open(path.join(__dirname, "fixtures", "sample.html"));
+      await lumine.workspace.open(path.join(__dirname, "../../spec/fixtures", "sample.html"));
 
       editor = lumine.workspace.getActiveTextEditor();
       editorElement = lumine.views.getView(editor);
@@ -1952,13 +1967,14 @@ describe("bracket matching", () => {
       editor.setCursorBufferPosition([0, 6]);
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
 
-      expect(editor.getCursorBufferPosition()).toEqual([0, 10]);
-      expect(
+      assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 10]);
+      assert.deepEqual(
         editor.getTextInRange([
           [0, 6],
           [0, 10],
         ]),
-      ).toEqual("</a>");
+        "</a>",
+      );
     });
 
     it("closes the following unclosed tags if called repeatedly", async () => {
@@ -1967,21 +1983,22 @@ describe("bracket matching", () => {
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
 
-      expect(editor.getCursorBufferPosition()).toEqual([0, 14]);
-      expect(
+      assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 14]);
+      assert.deepEqual(
         editor.getTextInRange([
           [0, 10],
           [0, 14],
         ]),
-      ).toEqual("</p>");
+        "</p>",
+      );
     });
 
     it("does not close any tag if no unclosed tag can be found at the insertion point", async () => {
       editor.setText("<root><div></div></root>");
       editor.setCursorBufferPosition([0, 11]);
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
-      expect(editor.getCursorBufferPosition()).toEqual([0, 11]);
-      expect(editor.getText()).toBe("<root><div></div></root>");
+      assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 11]);
+      assert.equal(editor.getText(), "<root><div></div></root>");
     });
 
     it("does not get confused in case of nested identical tags -- tag not closing", async () => {
@@ -1990,8 +2007,8 @@ describe("bracket matching", () => {
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
 
-      expect(editor.getCursorBufferPosition()).toEqual([0, 11]);
-      expect(editor.getText()).toBe("<div></div><div></div>");
+      assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 11]);
+      assert.equal(editor.getText(), "<div></div><div></div>");
     });
 
     it("does not get confused in case of nested identical tags -- tag closing", async () => {
@@ -1999,23 +2016,23 @@ describe("bracket matching", () => {
       editor.setCursorBufferPosition([0, 5]);
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
 
-      expect(editor.getCursorBufferPosition()).toEqual([0, 5]);
-      expect(editor.getText()).toBe("<div><div></div></div>");
+      assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 5]);
+      assert.equal(editor.getText(), "<div><div></div></div>");
 
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
 
-      expect(editor.getCursorBufferPosition()).toEqual([0, 5]);
+      assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 5]);
     });
 
     it("does not rewrite a malformed ancestor closure by guessing an omitted tag", async () => {
       editor.setText("<div><p><a></div>");
       editor.setCursorBufferPosition([0, 11]);
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
-      expect(editor.getText()).toBe("<div><p><a></div>");
+      assert.equal(editor.getText(), "<div><p><a></div>");
     });
 
     it("does not get confused in case of nested self closing tags", async () => {
-      await lumine.workspace.open(path.join(__dirname, "fixtures", "sample.xml"));
+      await lumine.workspace.open(path.join(__dirname, "../../spec/fixtures", "sample.xml"));
 
       editor = lumine.workspace.getActiveTextEditor();
       editorElement = lumine.views.getView(editor);
@@ -2029,18 +2046,19 @@ describe("bracket matching", () => {
       editor.setCursorBufferPosition([2, 0]);
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
 
-      expect(editor.getCursorBufferPosition().row).toEqual(2);
-      expect(editor.getCursorBufferPosition().column).toEqual(6);
-      expect(
+      assert.deepEqual(editor.getCursorBufferPosition().row, 2);
+      assert.deepEqual(editor.getCursorBufferPosition().column, 6);
+      assert.deepEqual(
         editor.getTextInRange([
           [2, 0],
           [2, 6],
         ]),
-      ).toEqual("</bar>");
+        "</bar>",
+      );
     });
 
     it("does not get confused in case of self closing tags after the cursor", async () => {
-      await lumine.workspace.open(path.join(__dirname, "fixtures", "sample.xml"));
+      await lumine.workspace.open(path.join(__dirname, "../../spec/fixtures", "sample.xml"));
 
       editor = lumine.workspace.getActiveTextEditor();
       editorElement = lumine.views.getView(editor);
@@ -2057,18 +2075,19 @@ describe("bracket matching", () => {
       editor.setCursorBufferPosition([1, 0]);
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
 
-      expect(editor.getCursorBufferPosition().row).toEqual(1);
-      expect(editor.getCursorBufferPosition().column).toEqual(0);
-      expect(
+      assert.deepEqual(editor.getCursorBufferPosition().row, 1);
+      assert.deepEqual(editor.getCursorBufferPosition().column, 0);
+      assert.deepEqual(
         editor.getTextInRange([
           [1, 0],
           [1, Infinity],
         ]),
-      ).toEqual("");
+        "",
+      );
     });
 
     it("does not get confused in case of nested self closing tags with `>` in their attributes", async () => {
-      await lumine.workspace.open(path.join(__dirname, "fixtures", "sample.xml"));
+      await lumine.workspace.open(path.join(__dirname, "../../spec/fixtures", "sample.xml"));
 
       editor = lumine.workspace.getActiveTextEditor();
       editorElement = lumine.views.getView(editor);
@@ -2082,14 +2101,15 @@ describe("bracket matching", () => {
       editor.setCursorBufferPosition([2, 0]);
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
 
-      expect(editor.getCursorBufferPosition().row).toEqual(2);
-      expect(editor.getCursorBufferPosition().column).toEqual(6);
-      expect(
+      assert.deepEqual(editor.getCursorBufferPosition().row, 2);
+      assert.deepEqual(editor.getCursorBufferPosition().column, 6);
+      assert.deepEqual(
         editor.getTextInRange([
           [2, 0],
           [2, 6],
         ]),
-      ).toEqual("</bar>");
+        "</bar>",
+      );
 
       editor.setText(`\
 <foo value="/>">
@@ -2099,18 +2119,19 @@ describe("bracket matching", () => {
       editor.setCursorBufferPosition([1, 0]);
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
 
-      expect(editor.getCursorBufferPosition().row).toEqual(1);
-      expect(editor.getCursorBufferPosition().column).toEqual(6);
-      expect(
+      assert.deepEqual(editor.getCursorBufferPosition().row, 1);
+      assert.deepEqual(editor.getCursorBufferPosition().column, 6);
+      assert.deepEqual(
         editor.getTextInRange([
           [1, 0],
           [1, 6],
         ]),
-      ).toEqual("</foo>");
+        "</foo>",
+      );
     });
 
     it("does not get confused in case of self closing tags with `>` in their attributes after the cursor", async () => {
-      await lumine.workspace.open(path.join(__dirname, "fixtures", "sample.xml"));
+      await lumine.workspace.open(path.join(__dirname, "../../spec/fixtures", "sample.xml"));
 
       editor = lumine.workspace.getActiveTextEditor();
       editorElement = lumine.views.getView(editor);
@@ -2127,14 +2148,15 @@ describe("bracket matching", () => {
       editor.setCursorBufferPosition([1, 0]);
       await dispatchAndWait(editorElement, "bracket-matcher:close-tag");
 
-      expect(editor.getCursorBufferPosition().row).toEqual(1);
-      expect(editor.getCursorBufferPosition().column).toEqual(0);
-      expect(
+      assert.deepEqual(editor.getCursorBufferPosition().row, 1);
+      assert.deepEqual(editor.getCursorBufferPosition().column, 0);
+      assert.deepEqual(
         editor.getTextInRange([
           [1, 0],
           [1, Infinity],
         ]),
-      ).toEqual("");
+        "",
+      );
     });
   });
 
@@ -2146,32 +2168,37 @@ describe("bracket matching", () => {
       });
 
       it("selects the brackets", () => {
-        expect(editor.getSelectedBufferRanges()).toEqual([
+        assert.deepEqual(
+          editor.getSelectedBufferRanges().map((range) => range.serialize()),
           [
-            [0, 28],
-            [0, 29],
+            [
+              [0, 28],
+              [0, 29],
+            ],
+            [
+              [12, 0],
+              [12, 1],
+            ],
           ],
-          [
-            [12, 0],
-            [12, 1],
-          ],
-        ]);
+        );
       });
 
       it("select and replace", () => {
         editor.insertText("[");
-        expect(
+        assert.deepEqual(
           editor.getTextInRange([
             [0, 28],
             [0, 29],
           ]),
-        ).toEqual("[");
-        expect(
+          "[",
+        );
+        assert.deepEqual(
           editor.getTextInRange([
             [12, 0],
             [12, 1],
           ]),
-        ).toEqual("]");
+          "]",
+        );
       });
     });
 
@@ -2182,32 +2209,37 @@ describe("bracket matching", () => {
       });
 
       it("selects the brackets", () => {
-        expect(editor.getSelectedBufferRanges()).toEqual([
+        assert.deepEqual(
+          editor.getSelectedBufferRanges().map((range) => range.serialize()),
           [
-            [1, 29],
-            [1, 30],
+            [
+              [1, 29],
+              [1, 30],
+            ],
+            [
+              [9, 2],
+              [9, 3],
+            ],
           ],
-          [
-            [9, 2],
-            [9, 3],
-          ],
-        ]);
+        );
       });
 
       it("select and replace", () => {
         editor.insertText("[");
-        expect(
+        assert.deepEqual(
           editor.getTextInRange([
             [1, 29],
             [1, 30],
           ]),
-        ).toEqual("[");
-        expect(
+          "[",
+        );
+        assert.deepEqual(
           editor.getTextInRange([
             [9, 2],
             [9, 3],
           ]),
-        ).toEqual("]");
+          "]",
+        );
       });
     });
 
@@ -2218,32 +2250,37 @@ describe("bracket matching", () => {
       });
 
       it("selects the brackets", () => {
-        expect(editor.getSelectedBufferRanges()).toEqual([
+        assert.deepEqual(
+          editor.getSelectedBufferRanges().map((range) => range.serialize()),
           [
-            [12, 0],
-            [12, 1],
+            [
+              [12, 0],
+              [12, 1],
+            ],
+            [
+              [0, 28],
+              [0, 29],
+            ],
           ],
-          [
-            [0, 28],
-            [0, 29],
-          ],
-        ]);
+        );
       });
 
       it("select and replace", () => {
         editor.insertText("[");
-        expect(
+        assert.deepEqual(
           editor.getTextInRange([
             [12, 0],
             [12, 1],
           ]),
-        ).toEqual("]");
-        expect(
+          "]",
+        );
+        assert.deepEqual(
           editor.getTextInRange([
             [0, 28],
             [0, 29],
           ]),
-        ).toEqual("[");
+          "[",
+        );
       });
     });
 
@@ -2254,22 +2291,26 @@ describe("bracket matching", () => {
       });
 
       it("doesn't selects the brackets", () => {
-        expect(editor.getSelectedBufferRanges()).toEqual([
+        assert.deepEqual(
+          editor.getSelectedBufferRanges().map((range) => range.serialize()),
           [
-            [1, 5],
-            [1, 5],
+            [
+              [1, 5],
+              [1, 5],
+            ],
           ],
-        ]);
+        );
       });
 
       it("doesn't select and replace the brackets", () => {
         editor.insertText("[");
-        expect(
+        assert.deepEqual(
           editor.getTextInRange([
             [1, 5],
             [1, 6],
           ]),
-        ).toEqual("[");
+          "[",
+        );
       });
     });
   });
@@ -2281,16 +2322,16 @@ describe("bracket matching", () => {
 
     it("skips over brackets", () => {
       editor.insertText("(");
-      expect(editor.buffer.getText()).toBe("()");
+      assert.equal(editor.buffer.getText(), "()");
       editor.insertText(")");
-      expect(editor.buffer.getText()).toBe("()");
+      assert.equal(editor.buffer.getText(), "()");
     });
 
     it("does not skip over brackets that have already been skipped", () => {
       editor.insertText("()");
       editor.moveLeft();
       editor.insertText(")");
-      expect(editor.buffer.getText()).toBe("())");
+      assert.equal(editor.buffer.getText(), "())");
     });
 
     it("does skip over brackets that have already been skipped when alwaysSkipClosingPairs is set", () => {
@@ -2298,7 +2339,7 @@ describe("bracket matching", () => {
       editor.insertText("()");
       editor.moveLeft();
       editor.insertText(")");
-      expect(editor.buffer.getText()).toBe("()");
+      assert.equal(editor.buffer.getText(), "()");
     });
   });
 

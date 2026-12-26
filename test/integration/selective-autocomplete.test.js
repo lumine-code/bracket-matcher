@@ -1,11 +1,12 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Pairs without automatic edits", () => {
   let editor, pack, waitForMatching;
 
-  beforeEach(async () => {
-    jasmine.useRealClock();
+  beforeEach(async (t) => {
     await lumine.packages.activatePackage("language-javascript");
     pack = await lumine.packages.activatePackage("bracket-matcher");
-    waitForMatching = require("./helpers/async-matching")(pack);
+    waitForMatching = require("../helpers/async-matching")(t, pack);
     lumine.config.set("editor.autoIndent", false);
     lumine.config.set("bracket-matcher.autocompleteCharacters", ["<>", "()", "{}", "''"], {
       scopeSelector: ".source.js",
@@ -36,66 +37,66 @@ describe("Pairs without automatic edits", () => {
   it("inserts an operator once while still completing other pairs", async () => {
     await start("value ");
     await type("<");
-    expect(editor.getText()).toBe("value <");
+    assert.equal(editor.getText(), "value <");
     editor.undo();
-    expect(editor.getText()).toBe("value ");
+    assert.equal(editor.getText(), "value ");
     await start("");
     await type("(");
-    expect(editor.getText()).toBe("()");
+    assert.equal(editor.getText(), "()");
   });
 
   it("does not skip a disabled closer even when always-skip is enabled", async () => {
     lumine.config.set("bracket-matcher.alwaysSkipClosingPairs", true);
     await start("<>", [0, 1]);
     await type(">");
-    expect(editor.getText()).toBe("<>>");
-    expect(editor.getCursorBufferPosition().column).toBe(2);
+    assert.equal(editor.getText(), "<>>");
+    assert.equal(editor.getCursorBufferPosition().column, 2);
     await start("()", [0, 1]);
     await type(")");
-    expect(editor.getText()).toBe("()");
+    assert.equal(editor.getText(), "()");
   });
 
   it("deletes one character in a disabled pair and both in an ordinary pair", async () => {
     await start("<>", [0, 1]);
     await editor.backspace();
-    expect(editor.getText()).toBe(">");
+    assert.equal(editor.getText(), ">");
     await start("()", [0, 1]);
     await editor.backspace();
-    expect(editor.getText()).toBe("");
+    assert.equal(editor.getText(), "");
   });
 
   it("replaces selected text with a disabled opener while ordinary pairs still wrap", async () => {
     await start("value");
     editor.selectAll();
     await type("<");
-    expect(editor.getText()).toBe("<");
+    assert.equal(editor.getText(), "<");
     await start("value");
     editor.selectAll();
     await type("(");
-    expect(editor.getText()).toBe("(value)");
+    assert.equal(editor.getText(), "(value)");
   });
 
   it("inserts one newline inside disabled pairs while ordinary pairs still expand", async () => {
     await start("<>", [0, 1]);
     await editor.insertNewline();
     await waitForMatching(editor);
-    expect(editor.getText()).toBe("<\n>");
+    assert.equal(editor.getText(), "<\n>");
     await start("()", [0, 1]);
     await editor.insertNewline();
     await waitForMatching(editor);
-    expect(editor.getText()).toBe("(\n\n)");
+    assert.equal(editor.getText(), "(\n\n)");
   });
 
   it("reacts to setting changes in the same editor", async () => {
     await start("");
     await type("<");
-    expect(editor.getText()).toBe("<");
+    assert.equal(editor.getText(), "<");
     lumine.config.set("bracket-matcher.autocompleteDisabledCharacters", [], {
       scopeSelector: ".source.js",
     });
     await start("");
     await type("<");
-    expect(editor.getText()).toBe("<>");
+    assert.equal(editor.getText(), "<>");
   });
 
   it("retains highlighting and navigation for disabled pairs", async () => {
@@ -106,10 +107,10 @@ describe("Pairs without automatic edits", () => {
     editor.setGrammar(lumine.grammars.grammarForScopeName("source.rust"));
     const source = "type Items = Vec<T>;";
     await start(source, [0, source.indexOf("<")]);
-    expect(pack.mainModule.provideBracketMatcher().getMatchRanges(editor)).not.toBeNull();
+    assert.notEqual(pack.mainModule.provideBracketMatcher().getMatchRanges(editor), null);
     await lumine.commands.dispatch(editor.getElement(), "bracket-matcher:go-to-matching-bracket");
     await waitForMatching(editor);
-    expect(editor.getCursorBufferPosition().column).toBe(source.indexOf(">") + 1);
+    assert.equal(editor.getCursorBufferPosition().column, source.indexOf(">") + 1);
   });
 
   it("keeps explicit bracket removal available", async () => {
@@ -120,7 +121,7 @@ describe("Pairs without automatic edits", () => {
       "bracket-matcher:remove-brackets-from-selection",
     );
     await waitForMatching(editor);
-    expect(editor.getText()).toBe("value");
+    assert.equal(editor.getText(), "value");
   });
 
   it("does not complete interpolation when its brace pair is disabled", async () => {
@@ -131,6 +132,6 @@ describe("Pairs without automatic edits", () => {
     editor.setGrammar(lumine.grammars.grammarForScopeName("source.ruby"));
     await start('"hello "', [0, 7]);
     await type("#");
-    expect(editor.getText()).toBe('"hello #"');
+    assert.equal(editor.getText(), '"hello #"');
   });
 });

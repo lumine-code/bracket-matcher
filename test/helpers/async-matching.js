@@ -2,7 +2,7 @@ const path = require("path");
 
 // Observe the current package generation's real operations. Tests still drive
 // commands and edits through the editor, then await the work they started.
-module.exports = function observeMatching(pack) {
+module.exports = function observeMatching(t, pack) {
   const pending = new Map();
   const remember = (editor, promise) => {
     if (!promise?.then) return;
@@ -24,7 +24,7 @@ module.exports = function observeMatching(pack) {
     "removeMatchingBrackets",
   ]) {
     const original = View.prototype[name];
-    spyOn(View.prototype, name).and.callFake(function (...args) {
+    t.mock.method(View.prototype, name, function (...args) {
       const result = original.apply(this, args);
       remember(this.editor, result);
       return result;
@@ -32,7 +32,7 @@ module.exports = function observeMatching(pack) {
   }
   const Matcher = require(path.join(pack.path, "lib/bracket-matcher"));
   const insert = Matcher.prototype.insertInterpolation;
-  spyOn(Matcher.prototype, "insertInterpolation").and.callFake(function (...args) {
+  t.mock.method(Matcher.prototype, "insertInterpolation", function (...args) {
     const result = insert.apply(this, args);
     remember(this.editor, this.pendingInterpolation);
     return result;

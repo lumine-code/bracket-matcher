@@ -1,7 +1,8 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("atomic bracket insertion", () => {
   let editor, execution;
   beforeEach(async () => {
-    jasmine.useRealClock();
     execution = lumine.grammars.syntaxExecution;
     lumine.grammars.syntaxExecution = "worker";
     await lumine.packages.activatePackage("language-javascript");
@@ -33,7 +34,7 @@ describe("atomic bracket insertion", () => {
       cursor: [1, 3],
     },
   ])
-    it(`publishes ${scenario.name} with final indentation and cursor`, async () => {
+    it(`publishes ${scenario.name} with final indentation and cursor`, async (t) => {
       editor.setText(scenario.text);
       lumine.grammars.assignLanguageMode(editor.getBuffer(), "source.js");
       editor.setCursorBufferPosition(scenario.position);
@@ -55,7 +56,7 @@ describe("atomic bracket insertion", () => {
       let release, entered;
       const gate = new Promise((resolve) => (release = resolve)),
         ready = new Promise((resolve) => (entered = resolve));
-      spyOn(mode, "prepareInputIndentation").and.callFake(async (...args) => {
+      t.mock.method(mode, "prepareInputIndentation", async (...args) => {
         const result = prepareInputIndentation(...args);
         entered();
         await gate;
@@ -68,18 +69,18 @@ describe("atomic bracket insertion", () => {
           await new Promise(requestAnimationFrame);
           frames.push(editor.getText());
         }
-        expect(frames).toEqual(Array(5).fill(scenario.text));
-        expect(publications).toEqual([]);
+        assert.deepEqual(frames, Array(5).fill(scenario.text));
+        assert.deepEqual(publications, []);
       } finally {
         release();
       }
       await pending;
-      expect(publications).toEqual([{ text: scenario.expected, cursor: scenario.cursor }]);
+      assert.deepEqual(publications, [{ text: scenario.expected, cursor: scenario.cursor }]);
       editor.undo();
-      expect(editor.getText()).toBe(scenario.text);
-      expect(editor.getCursorBufferPosition().serialize()).toEqual(scenario.position);
+      assert.equal(editor.getText(), scenario.text);
+      assert.deepEqual(editor.getCursorBufferPosition().serialize(), scenario.position);
       editor.redo();
-      expect(editor.getText()).toBe(scenario.expected);
-      expect(editor.getCursorBufferPosition().serialize()).toEqual(scenario.cursor);
+      assert.equal(editor.getText(), scenario.expected);
+      assert.deepEqual(editor.getCursorBufferPosition().serialize(), scenario.cursor);
     });
 });

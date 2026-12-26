@@ -1,8 +1,9 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Automatic pairs in embedded languages", () => {
   let editor;
 
   beforeEach(async () => {
-    jasmine.useRealClock();
     for (const name of [
       "language-gfm",
       "language-haskell",
@@ -36,51 +37,51 @@ describe("Automatic pairs in embedded languages", () => {
 
   it("uses the Haskell apostrophe policy inside Markdown code", async () => {
     await start("source.gfm", "```haskell\nvalue = \n```", [1, 8]);
-    expect(editor.scopeDescriptorForBufferPosition([1, 7]).getScopesArray()).toContain(
-      "source.haskell",
+    assert.ok(
+      editor.scopeDescriptorForBufferPosition([1, 7]).getScopesArray().includes("source.haskell"),
     );
     await type("'");
-    expect(editor.getText()).toBe("```haskell\nvalue = '\n```");
+    assert.equal(editor.getText(), "```haskell\nvalue = '\n```");
   });
 
   it("uses JSON pairs in nonempty Markdown code", async () => {
     await start("source.gfm", '```json\n{"value": \n```', [1, 10]);
     await type("'");
-    expect(editor.getText()).toBe('```json\n{"value": \'\n```');
+    assert.equal(editor.getText(), '```json\n{"value": \'\n```');
   });
 
   it("does not guess the host quote policy in an empty code fence", async () => {
     await start("source.gfm", "```json\n\n```", [1, 0]);
     await type("'");
-    expect(editor.getText()).toBe("```json\n'\n```");
+    assert.equal(editor.getText(), "```json\n'\n```");
   });
 
   it("refreshes rules when moving between prose and code", async () => {
     const source = "prose \n```haskell\nvalue = \n```";
     await start("source.gfm", source, [0, 6]);
     await type("'");
-    expect(editor.lineTextForBufferRow(0)).toBe("prose ''");
+    assert.equal(editor.lineTextForBufferRow(0), "prose ''");
     await start("source.gfm", source, [2, 8]);
     await type("'");
-    expect(editor.lineTextForBufferRow(2)).toBe("value = '");
+    assert.equal(editor.lineTextForBufferRow(2), "value = '");
   });
 
   it("keeps ordinary pairs available in embedded code", async () => {
     await start("source.gfm", "```haskell\nvalue = \n```", [1, 8]);
     await type("(");
-    expect(editor.lineTextForBufferRow(1)).toBe("value = ()");
+    assert.equal(editor.lineTextForBufferRow(1), "value = ()");
   });
 
   it("refreshes pair rules after changing the root grammar", async () => {
     await start("source.haskell", "", [0, 0]);
     await type("'");
-    expect(editor.getText()).toBe("'");
+    assert.equal(editor.getText(), "'");
     await start("source.js", "", [0, 0]);
     await type("'");
-    expect(editor.getText()).toBe("''");
+    assert.equal(editor.getText(), "''");
     await start("source.haskell", "", [0, 0]);
     await type("'");
-    expect(editor.getText()).toBe("'");
+    assert.equal(editor.getText(), "'");
   });
 
   it("honors scoped user changes inside the same code fence", async () => {
@@ -89,7 +90,7 @@ describe("Automatic pairs in embedded languages", () => {
       scopeSelector: ".source.haskell",
     });
     await type("'");
-    expect(editor.lineTextForBufferRow(1)).toBe("value = ''");
+    assert.equal(editor.lineTextForBufferRow(1), "value = ''");
   });
 
   it("honors scoped changes without changing text or cursor", async () => {
@@ -100,7 +101,7 @@ describe("Automatic pairs in embedded languages", () => {
       scopeSelector: ".source.haskell",
     });
     await type("'");
-    expect(editor.getText()).toBe("''");
+    assert.equal(editor.getText(), "''");
   });
 
   it("leaves mixed-language selections to ordinary typing", async () => {
@@ -117,14 +118,16 @@ describe("Automatic pairs in embedded languages", () => {
     ]);
     await ready();
     await type("'");
-    expect(editor.getText()).toBe("'\n```haskell\n'\n```");
+    assert.equal(editor.getText(), "'\n```haskell\n'\n```");
   });
 
   if (process.env.LUMINE_SYNTAX_EXECUTION === "worker") {
-    it("does not guess from stale scopes while exact analysis is pending", async () => {
+    it("does not guess from stale scopes while exact analysis is pending", async (t) => {
       await start("source.gfm", "prose", [0, 5]);
       let release;
-      spyOn(editor, "getScopeDescriptorsForBufferPositions").and.callFake(
+      t.mock.method(
+        editor,
+        "getScopeDescriptorsForBufferPositions",
         () =>
           new Promise((resolve) => {
             release = () => resolve(null);
@@ -133,7 +136,7 @@ describe("Automatic pairs in embedded languages", () => {
       editor.setText("```haskell\nvalue = \n```");
       editor.setCursorBufferPosition([1, 8]);
       await editor.insertText("'");
-      expect(editor.lineTextForBufferRow(1)).toBe("value = '");
+      assert.equal(editor.lineTextForBufferRow(1), "value = '");
       await Promise.resolve();
       release?.();
     });
@@ -144,11 +147,11 @@ describe("Automatic pairs in embedded languages", () => {
     lumine.config.set("bracket-matcher.wrapSelectionsInBrackets", false);
     await start("source.js", "", [0, 0]);
     await type("(");
-    expect(editor.getText()).toBe("(");
+    assert.equal(editor.getText(), "(");
     editor.setText("value");
     editor.selectAll();
     await ready();
     await type("(");
-    expect(editor.getText()).toBe("(");
+    assert.equal(editor.getText(), "(");
   });
 });

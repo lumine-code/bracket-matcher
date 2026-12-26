@@ -1,11 +1,12 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("node:path");
 
 describe("Deferred interpolation without cached scopes", () => {
   let editor, execution, pending;
   const heldScopes = [];
 
-  beforeEach(async () => {
-    jasmine.useRealClock();
+  beforeEach(async (t) => {
     execution = lumine.grammars.syntaxExecution;
     lumine.grammars.syntaxExecution = "worker";
     await lumine.packages.activatePackage("language-ruby");
@@ -13,7 +14,7 @@ describe("Deferred interpolation without cached scopes", () => {
     const pack = await lumine.packages.activatePackage("bracket-matcher");
     const Matcher = require(path.join(pack.path, "lib/bracket-matcher"));
     const original = Matcher.prototype.insertInterpolation;
-    spyOn(Matcher.prototype, "insertInterpolation").and.callFake(function (...args) {
+    t.mock.method(Matcher.prototype, "insertInterpolation", function (...args) {
       const result = original.apply(this, args);
       pending = this.pendingInterpolation;
       return result;
@@ -29,84 +30,86 @@ describe("Deferred interpolation without cached scopes", () => {
     lumine.grammars.syntaxExecution = execution;
   });
 
-  async function start(text, scope, position) {
+  async function start(t, text, scope, position) {
     editor.setText(text);
     editor.setGrammar(lumine.grammars.grammarForScopeName(scope));
     await editor.whenGrammarSettled();
-    spyOn(editor, "getScopeDescriptorsForBufferPositions").and.callFake(
+    t.mock.method(
+      editor,
+      "getScopeDescriptorsForBufferPositions",
       () => new Promise((resolve) => heldScopes.push(resolve)),
     );
     editor.setCursorBufferPosition(position);
     editor.getBuffer().clearUndoStack();
   }
 
-  it("commits the hash immediately and resolves interpolation independently of prefetch", async () => {
-    await start('foo = ""', "source.ruby", [0, 7]);
+  it("commits the hash immediately and resolves interpolation independently of prefetch", async (t) => {
+    await start(t, 'foo = ""', "source.ruby", [0, 7]);
     editor.insertText("#");
-    expect(editor.getText()).toBe('foo = "#"');
+    assert.equal(editor.getText(), 'foo = "#"');
     await pending;
-    expect(editor.getText()).toBe('foo = "#{}"');
+    assert.equal(editor.getText(), 'foo = "#{}"');
     editor.undo();
-    expect(editor.getText()).toBe('foo = ""');
+    assert.equal(editor.getText(), 'foo = ""');
   });
 
-  it("rejects enrichment when a different selection occupies the same range", async () => {
-    await start('foo = ""', "source.ruby", [0, 7]);
+  it("rejects enrichment when a different selection occupies the same range", async (t) => {
+    await start(t, 'foo = ""', "source.ruby", [0, 7]);
     const analysis = Promise.withResolvers();
     const analyze = editor.analyzeSyntax.bind(editor);
     let requested = false;
-    spyOn(editor, "analyzeSyntax").and.callFake((module, method, ...args) => {
+    t.mock.method(editor, "analyzeSyntax", (module, method, ...args) => {
       if (method !== "interpolationContexts") return analyze(module, method, ...args);
       requested = true;
       return analysis.promise;
     });
     editor.insertText("#");
-    expect(requested).toBeTrue();
+    assert.equal(requested, true);
     const original = editor.getLastSelection();
     const range = original.getBufferRange();
     editor.addCursorAtBufferPosition([0, 0]);
     original.destroy();
     editor.setSelectedBufferRange(range);
-    expect(editor.getLastSelection()).not.toBe(original);
-    expect(editor.getSelectedBufferRange()).toEqual(range);
-    const snapshots = spyOn(editor, "getSelections").and.callThrough();
+    assert.notEqual(editor.getLastSelection(), original);
+    assert.deepEqual(editor.getSelectedBufferRange(), range);
+    const snapshots = t.mock.method(editor, "getSelections");
     analysis.resolve([true]);
     await pending;
 
-    expect(editor.getText()).toBe('foo = "#"');
-    expect(snapshots).not.toHaveBeenCalled();
+    assert.equal(editor.getText(), 'foo = "#"');
+    assert.equal(snapshots.mock.callCount(), 0);
   });
 
-  it("uses exact embedded Ruby rules without a cached host scope", async () => {
-    await start('```ruby\nvalue = ""\n```', "source.gfm", [1, 9]);
+  it("uses exact embedded Ruby rules without a cached host scope", async (t) => {
+    await start(t, '```ruby\nvalue = ""\n```', "source.gfm", [1, 9]);
     editor.insertText("#");
     await pending;
-    expect(editor.lineTextForBufferRow(1)).toBe('value = "#{}"');
+    assert.equal(editor.lineTextForBufferRow(1), 'value = "#{}"');
   });
 
-  it("honors an embedded brace opt-out when the prefetch is unavailable", async () => {
-    await start('```ruby\nvalue = ""\n```', "source.gfm", [1, 9]);
+  it("honors an embedded brace opt-out when the prefetch is unavailable", async (t) => {
+    await start(t, '```ruby\nvalue = ""\n```', "source.gfm", [1, 9]);
     lumine.config.set("bracket-matcher.autocompleteDisabledCharacters", ["{"], {
       scopeSelector: ".source.ruby",
     });
     editor.insertText("#");
     await pending;
-    expect(editor.lineTextForBufferRow(1)).toBe('value = "#"');
+    assert.equal(editor.lineTextForBufferRow(1), 'value = "#"');
   });
 
-  it("honors a scoped user enable over a global disable", async () => {
-    await start('```ruby\nvalue = ""\n```', "source.gfm", [1, 9]);
+  it("honors a scoped user enable over a global disable", async (t) => {
+    await start(t, '```ruby\nvalue = ""\n```', "source.gfm", [1, 9]);
     lumine.config.set("bracket-matcher.autocompleteBrackets", false);
     lumine.config.set("bracket-matcher.autocompleteBrackets", true, {
       scopeSelector: ".source.ruby",
     });
     editor.insertText("#");
     await pending;
-    expect(editor.lineTextForBufferRow(1)).toBe('value = "#{}"');
+    assert.equal(editor.lineTextForBufferRow(1), 'value = "#{}"');
   });
 
-  it("still completes a replaced selection when wrapping is disabled", async () => {
-    await start('foo = "bar"', "source.ruby", [0, 10]);
+  it("still completes a replaced selection when wrapping is disabled", async (t) => {
+    await start(t, 'foo = "bar"', "source.ruby", [0, 10]);
     lumine.config.set("bracket-matcher.wrapSelectionsInBrackets", false, {
       scopeSelector: ".source.ruby",
     });
@@ -116,24 +119,24 @@ describe("Deferred interpolation without cached scopes", () => {
     ]);
     editor.insertText("#");
     await pending;
-    expect(editor.getText()).toBe('foo = "#{}"');
+    assert.equal(editor.getText(), 'foo = "#{}"');
     editor.undo();
-    expect(editor.getText()).toBe('foo = "bar"');
-    expect(editor.getSelectedText()).toBe("bar");
+    assert.equal(editor.getText(), 'foo = "bar"');
+    assert.equal(editor.getSelectedText(), "bar");
   });
 
-  it("does not enrich a cancelled hash insertion", async () => {
-    await start('foo = "abc"', "source.ruby", [0, 9]);
+  it("does not enrich a cancelled hash insertion", async (t) => {
+    await start(t, 'foo = "abc"', "source.ruby", [0, 9]);
     editor.onWillInsertText(({ text, cancel }) => {
       if (text === "#") cancel();
     });
     editor.insertText("#");
     await pending;
-    expect(editor.getText()).toBe('foo = "abc"');
+    assert.equal(editor.getText(), 'foo = "abc"');
   });
 
-  it("does not restore text from a selection redirected before insertion", async () => {
-    await start('foo = "first second"', "source.ruby", [0, 12]);
+  it("does not restore text from a selection redirected before insertion", async (t) => {
+    await start(t, 'foo = "first second"', "source.ruby", [0, 12]);
     editor.setSelectedBufferRange([
       [0, 7],
       [0, 12],
@@ -147,11 +150,11 @@ describe("Deferred interpolation without cached scopes", () => {
     });
     editor.insertText("#");
     await pending;
-    expect(editor.getText()).toBe('foo = "first #"');
+    assert.equal(editor.getText(), 'foo = "first #"');
   });
 
-  it("does not restore selection bytes changed by an insertion observer", async () => {
-    await start('foo = "value"', "source.ruby", [0, 12]);
+  it("does not restore selection bytes changed by an insertion observer", async (t) => {
+    await start(t, 'foo = "value"', "source.ruby", [0, 12]);
     editor.setSelectedBufferRange([
       [0, 7],
       [0, 12],
@@ -172,11 +175,11 @@ describe("Deferred interpolation without cached scopes", () => {
     });
     editor.insertText("#");
     await pending;
-    expect(editor.getText()).toBe('foo = "#"');
+    assert.equal(editor.getText(), 'foo = "#"');
   });
 
-  it("keeps multiple source values with their own input in reverse creation order", async () => {
-    await start('a = "first second"', "source.ruby", [0, 17]);
+  it("keeps multiple source values with their own input in reverse creation order", async (t) => {
+    await start(t, 'a = "first second"', "source.ruby", [0, 17]);
     editor.setSelectedBufferRanges([
       [
         [0, 11],
@@ -189,13 +192,13 @@ describe("Deferred interpolation without cached scopes", () => {
     ]);
     editor.insertText("#", { autoDecreaseIndent: false });
     await pending;
-    expect(editor.getText()).toBe('a = "#{first} #{second}"');
+    assert.equal(editor.getText(), 'a = "#{first} #{second}"');
     editor.undo();
-    expect(editor.getText()).toBe('a = "first second"');
+    assert.equal(editor.getText(), 'a = "first second"');
   });
 
-  async function selectDistinctValues() {
-    await start('a = "first"\nb = "second third"', "source.ruby", [1, 11]);
+  async function selectDistinctValues(t) {
+    await start(t, 'a = "first"\nb = "second third"', "source.ruby", [1, 11]);
     editor.setSelectedBufferRanges([
       [
         [0, 5],
@@ -208,8 +211,8 @@ describe("Deferred interpolation without cached scopes", () => {
     ]);
   }
 
-  it("does not exchange selected source after insertion observers swap live cursors", async () => {
-    await selectDistinctValues();
+  it("does not exchange selected source after insertion observers swap live cursors", async (t) => {
+    await selectDistinctValues(t);
     let inserted = 0;
     editor.onDidInsertText(({ text }) => {
       if (text === "#" && ++inserted === 2)
@@ -217,13 +220,13 @@ describe("Deferred interpolation without cached scopes", () => {
     });
     editor.insertText("#", { autoDecreaseIndent: false });
     await pending;
-    expect(editor.getText()).toBe('a = "#"\nb = "# third"');
+    assert.equal(editor.getText(), 'a = "#"\nb = "# third"');
     editor.undo();
-    expect(editor.getText()).toBe('a = "first"\nb = "second third"');
+    assert.equal(editor.getText(), 'a = "first"\nb = "second third"');
   });
 
-  it("does not claim source redirected between individual native insertions", async () => {
-    await selectDistinctValues();
+  it("does not claim source redirected between individual native insertions", async (t) => {
+    await selectDistinctValues(t);
     let inserted = 0;
     editor.onDidInsertText(({ text }) => {
       if (text === "#" && ++inserted === 1)
@@ -234,11 +237,11 @@ describe("Deferred interpolation without cached scopes", () => {
     });
     editor.insertText("#", { autoDecreaseIndent: false });
     await pending;
-    expect(editor.getText()).toBe('a = "#"\nb = "second #"');
+    assert.equal(editor.getText(), 'a = "#"\nb = "second #"');
   });
 
-  it("does not restore source changed between individual native insertions", async () => {
-    await selectDistinctValues();
+  it("does not restore source changed between individual native insertions", async (t) => {
+    await selectDistinctValues(t);
     let inserted = 0;
     editor.onDidInsertText(({ text }) => {
       if (text !== "#" || ++inserted !== 1) return;
@@ -256,11 +259,11 @@ describe("Deferred interpolation without cached scopes", () => {
     });
     editor.insertText("#", { autoDecreaseIndent: false });
     await pending;
-    expect(editor.getText()).toBe('a = "#"\nb = "# third"');
+    assert.equal(editor.getText(), 'a = "#"\nb = "# third"');
   });
 
-  it("does not claim a selection whose end changes between native insertions", async () => {
-    await selectDistinctValues();
+  it("does not claim a selection whose end changes between native insertions", async (t) => {
+    await selectDistinctValues(t);
     let inserted = 0;
     editor.onDidInsertText(({ text }) => {
       if (text === "#" && ++inserted === 1)
@@ -271,18 +274,18 @@ describe("Deferred interpolation without cached scopes", () => {
     });
     editor.insertText("#", { autoDecreaseIndent: false });
     await pending;
-    expect(editor.getText()).toBe('a = "#"\nb = "#"');
+    assert.equal(editor.getText(), 'a = "#"\nb = "#"');
   });
 
-  it("leaves enclosing transactions without an owned published input batch ordinary", async () => {
-    await start('foo = ""', "source.ruby", [0, 7]);
+  it("leaves enclosing transactions without an owned published input batch ordinary", async (t) => {
+    await start(t, 'foo = ""', "source.ruby", [0, 7]);
     editor.transact(() => editor.insertText("#"));
     await pending;
-    expect(editor.getText()).toBe('foo = "#"');
+    assert.equal(editor.getText(), 'foo = "#"');
   });
 
-  it("rejects an optional enrichment after configuration changes during analysis", async () => {
-    await start('foo = ""', "source.ruby", [0, 7]);
+  it("rejects an optional enrichment after configuration changes during analysis", async (t) => {
+    await start(t, 'foo = ""', "source.ruby", [0, 7]);
     let release, entered;
     const gate = new Promise((resolve) => {
       release = resolve;
@@ -291,7 +294,7 @@ describe("Deferred interpolation without cached scopes", () => {
       entered = resolve;
     });
     const analyze = editor.analyzeSyntax.bind(editor);
-    spyOn(editor, "analyzeSyntax").and.callFake((module, method, ...args) => {
+    t.mock.method(editor, "analyzeSyntax", (module, method, ...args) => {
       const result = analyze(module, method, ...args);
       if (method !== "interpolationContexts") return result;
       entered();
@@ -307,6 +310,6 @@ describe("Deferred interpolation without cached scopes", () => {
     });
     release();
     await pending;
-    expect(editor.getText()).toBe('foo = "#"');
+    assert.equal(editor.getText(), 'foo = "#"');
   });
 });

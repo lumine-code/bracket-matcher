@@ -1,10 +1,11 @@
+const { describe, beforeEach, it, afterEach } = require("node:test");
+const assert = require("node:assert/strict");
 const { TextBuffer, TextEditor } = require("lumine");
 
 describe("streaming closing tag analysis", () => {
   let find;
   beforeEach(() => {
-    jasmine.useRealClock();
-    find = require("../lib/source-tag-finder").closingTagForSource;
+    find = require("../../lib/source-tag-finder").closingTagForSource;
   });
 
   function source(text) {
@@ -12,11 +13,12 @@ describe("streaming closing tag analysis", () => {
   }
 
   it("agrees with the former parser for unambiguous bounded tag structures", async () => {
-    const legacy = new (require("../lib/tag-finder"))();
+    const legacy = new (require("../../lib/tag-finder"))();
     for (const name of ["div", "my-element", "xhtml:body", "Foo.Bar", "Foo.Bar.Baz"]) {
       for (const suffix of ["", "plain text", "<child></child>", `</${name}></root>`]) {
         const prefix = `<root><${name} class="a > b" data-other='x'>`;
-        expect(await find(source(prefix + suffix), prefix.length, { xmlMode: true })).toBe(
+        assert.equal(
+          await find(source(prefix + suffix), prefix.length, { xmlMode: true }),
           legacy.closingTagForFragments(prefix, suffix),
         );
       }
@@ -31,7 +33,7 @@ describe("streaming closing tag analysis", () => {
       ["<root><input>", true, "input"],
       ["<root><self /></root>", true, null],
     ])
-      expect(await find(source(text), text.length, { xmlMode })).toBe(expected);
+      assert.equal(await find(source(text), text.length, { xmlMode }), expected);
   });
 
   it("declines incomplete markup and mismatched closures instead of inventing a closing tag", async () => {
@@ -42,7 +44,7 @@ describe("streaming closing tag analysis", () => {
       ["<root>", '<child attr="unfinished'],
       ["<root>", "<!-- unfinished"],
     ])
-      expect(await find(source(prefix + suffix), prefix.length, { xmlMode: true })).toBeNull();
+      assert.equal(await find(source(prefix + suffix), prefix.length, { xmlMode: true }), null);
   });
 
   it("preserves source offsets across chunk boundaries and never reads a whole prefix", async () => {
@@ -56,8 +58,8 @@ describe("streaming closing tag analysis", () => {
         return text.slice(start, end);
       },
     };
-    expect(await find(input, text.length, { xmlMode: true })).toBe("child");
-    expect(maxRead).toBeLessThanOrEqual(16384);
+    assert.equal(await find(input, text.length, { xmlMode: true }), "child");
+    assert.ok(maxRead <= 16384);
   });
 
   it("cancels during a long source walk and rejects token/stack limits before allocation", async () => {
@@ -71,25 +73,28 @@ describe("streaming closing tag analysis", () => {
         return text.slice(start, end);
       },
     };
-    await expectAsync(
-      find(input, text.length, { signal: controller.signal, xmlMode: true }),
-    ).toBeRejected();
-    expect(reads).toBeLessThan(20);
+    await assert.rejects(find(input, text.length, { signal: controller.signal, xmlMode: true }));
+    assert.ok(reads < 20);
     const name = "a".repeat(4097);
-    await expectAsync(
+    await assert.rejects(
       find(source(`<${name}>`), name.length + 2, { xmlMode: true }),
-    ).toBeRejectedWithError(/tag name exceeds/);
+      (error) => error instanceof Error && /tag name exceeds/.test(error.message),
+    );
     const nested = "<a>".repeat(16385);
-    await expectAsync(find(source(nested), nested.length, { xmlMode: true })).toBeRejectedWithError(
-      /nesting exceeds/,
+    await assert.rejects(
+      find(source(nested), nested.length, { xmlMode: true }),
+      (error) => error instanceof Error && /nesting exceeds/.test(error.message),
     );
   });
 
-  it("works on a piece-tree source without a materialized document", async () => {
+  it("works on a piece-tree source without a materialized document", async (t) => {
     const buffer = new TextBuffer({ text: "<root><child>body" });
     try {
-      spyOn(buffer, "getText").and.throwError("whole document");
-      expect(await find(buffer.getTextSnapshot(), buffer.getLength(), { xmlMode: true })).toBe(
+      t.mock.method(buffer, "getText", () => {
+        throw new Error("whole document");
+      });
+      assert.equal(
+        await find(buffer.getTextSnapshot(), buffer.getLength(), { xmlMode: true }),
         "child",
       );
     } finally {
@@ -101,34 +106,33 @@ describe("streaming closing tag analysis", () => {
 describe("closing-tag request ownership", () => {
   let editor, view, closeTag;
   beforeEach(() => {
-    jasmine.useRealClock();
     editor = new TextEditor();
     editor.setText("<root>content");
     editor.setCursorBufferPosition(editor.getBuffer().getEndPosition());
     view = { editor, destroyed: false };
-    closeTag = require("../lib/bracket-matcher-view").prototype.closeTag;
+    closeTag = require("../../lib/bracket-matcher-view").prototype.closeTag;
   });
   afterEach(() => editor.destroy());
 
   it("inserts only after the immutable source and selection remain current", async () => {
     await closeTag.call(view);
-    expect(editor.getText()).toBe("<root>content</root>");
-    expect(view.closeTagController).toBeNull();
+    assert.equal(editor.getText(), "<root>content</root>");
+    assert.equal(view.closeTagController, null);
     editor.undo();
-    expect(editor.getText()).toBe("<root>content");
+    assert.equal(editor.getText(), "<root>content");
   });
 
   it("discards a request after a text edit or selection change", async () => {
     let pending = closeTag.call(view);
     editor.setText("replacement");
     await pending;
-    expect(editor.getText()).toBe("replacement");
+    assert.equal(editor.getText(), "replacement");
     editor.setText("<root>content");
     editor.setCursorBufferPosition(editor.getBuffer().getEndPosition());
     pending = closeTag.call(view);
     editor.setCursorBufferPosition([0, 0]);
     await pending;
-    expect(editor.getText()).toBe("<root>content");
-    expect(view.closeTagController).toBeNull();
+    assert.equal(editor.getText(), "<root>content");
+    assert.equal(view.closeTagController, null);
   });
 });

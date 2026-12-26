@@ -1,14 +1,15 @@
-const observeMatching = require("./helpers/async-matching");
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+const observeMatching = require("../helpers/async-matching");
 
 describe("bracket matching beside automatic quote pairs", () => {
   let editor, matches, waitForMatching;
 
-  beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+  beforeEach(async (t) => {
+    globalThis.attachToDOM(lumine.workspace.getElement());
     const pack = await lumine.packages.activatePackage("bracket-matcher");
     matches = pack.mainModule.provideBracketMatcher();
-    waitForMatching = observeMatching(pack);
+    waitForMatching = observeMatching(t, pack);
     editor = await lumine.workspace.open();
   });
 
@@ -33,10 +34,10 @@ describe("bracket matching beside automatic quote pairs", () => {
 
   function expectMatch(start, end) {
     const match = matches.getMatchRanges(editor);
-    expect(match).not.toBeNull();
+    assert.notEqual(match, null);
     if (!match) return;
     const positions = [match.range1.start.column, match.range2.start.column].sort((a, b) => a - b);
-    expect(positions).toEqual([start, end]);
+    assert.deepEqual(positions, [start, end]);
   }
 
   for (const [packageName, scopeName] of [
@@ -77,34 +78,37 @@ describe("bracket matching beside automatic quote pairs", () => {
       it("navigates from before a closing bracket after a quote", async () => {
         await setText("('w_y')", 6);
         await dispatch("go-to-matching-bracket");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 1]);
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
       });
 
       it("selects the bracket pair beside a quote", async () => {
         await setText("('w_y')", 6);
         await dispatch("select-matching-brackets");
-        expect(editor.getSelections().map((selection) => selection.getText())).toEqual([")", "("]);
+        assert.deepEqual(
+          editor.getSelections().map((selection) => selection.getText()),
+          [")", "("],
+        );
       });
 
       it("selects the contents from before a closing bracket after a quote", async () => {
         await setText("('w_y')", 6);
         await dispatch("select-inside-brackets");
-        expect(editor.getSelectedText()).toBe("'w_y'");
+        assert.equal(editor.getSelectedText(), "'w_y'");
       });
 
       it("backspaces only the quote even when the surrounding brackets are highlighted", async () => {
         await setText("('w_y')", 6);
         expectMatch(0, 6);
         await dispatch("remove-matching-brackets");
-        expect(editor.getText()).toBe("('w_y)");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 5]);
+        assert.equal(editor.getText(), "('w_y)");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 5]);
       });
 
       for (const column of [1, 7]) {
         it(`removes the exact preceding bracket pair at column ${column}`, async () => {
           await setText("('w_y')", column);
           await dispatch("remove-matching-brackets");
-          expect(editor.getText()).toBe("'w_y'");
+          assert.equal(editor.getText(), "'w_y'");
         });
       }
     });
@@ -141,8 +145,8 @@ describe("bracket matching beside automatic quote pairs", () => {
             { reversed: true },
           );
         await dispatch("remove-matching-brackets");
-        expect(editor.getText()).toBe("[]");
-        expect(editor.getCursorBufferPosition()).toEqual([0, 0]);
+        assert.equal(editor.getText(), "[]");
+        assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 0]);
       });
     }
   });
@@ -160,7 +164,7 @@ describe("bracket matching beside automatic quote pairs", () => {
     it("does not match bracket characters within a string", async () => {
       for (const column of [2, 3]) {
         await setText("(')')", column);
-        expect(matches.getMatchRanges(editor)).toBeNull();
+        assert.equal(matches.getMatchRanges(editor), null);
       }
     });
   });

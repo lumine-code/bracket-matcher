@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Bracket input with mixed selections", () => {
   // Processing fixtures use a real grammar; None deliberately disables this package.
   beforeEach(async () => {
@@ -6,12 +8,12 @@ describe("Bracket input with mixed selections", () => {
 
   let editor;
 
-  beforeEach(async () => {
+  beforeEach(async (t) => {
     for (const method of ["openExternal", "openPath", "showItemInFolder", "openApplication"])
-      spyOn(lumine.shell, method).and.returnValue(Promise.resolve());
-    spyOn(lumine.application, "openWindow").and.returnValue(Promise.resolve());
+      t.mock.method(lumine.shell, method, async () => {});
+    t.mock.method(lumine.application, "openWindow", async () => {});
     lumine.config.set("bracket-matcher.wrapSelectionsInBrackets", true);
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     await lumine.packages.activatePackage("bracket-matcher");
     editor = await lumine.workspace.open();
     editor.setText("word\nother");
@@ -35,15 +37,15 @@ describe("Bracket input with mixed selections", () => {
 
   it("wraps selected text while preserving the same typed character at an empty cursor", () => {
     editor.insertText("(");
-    expect(editor.getText()).toBe("(word)\nother(");
-    expect(editor.getSelections().length).toBe(2);
+    assert.equal(editor.getText(), "(word)\nother(");
+    assert.equal(editor.getSelections().length, 2);
     editor.undo();
-    expect(editor.getText()).toBe("word\nother");
+    assert.equal(editor.getText(), "word\nother");
   });
 
   it("keeps ordinary insertion at every cursor when selection wrapping is disabled", () => {
     lumine.config.set("bracket-matcher.wrapSelectionsInBrackets", false);
     editor.insertText("(");
-    expect(editor.getText()).toBe("(\nother(");
+    assert.equal(editor.getText(), "(\nother(");
   });
 });
