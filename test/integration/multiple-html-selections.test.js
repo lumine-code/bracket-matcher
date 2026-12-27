@@ -58,6 +58,29 @@ describe("Bracket selection inside multiple HTML elements", () => {
     );
   });
 
+  it("merges all matches in one batch and reveals only the last matched range", async (t) => {
+    editor.setText("<div>one</div>\n<span>two</span>\nplain");
+    await editor.whenGrammarSettled();
+    const positions = [
+      [0, 6],
+      [1, 7],
+      [2, 2],
+    ];
+    editor.setSelectedBufferRanges(positions.map((point) => [point, point]));
+    const merge = t.mock.method(editor, "mergeIntersectingSelections");
+    const add = t.mock.method(editor, "addSelectionForBufferRange");
+    await lumine.commands.dispatch(editor.getElement(), "bracket-matcher:select-inside-brackets");
+    assert.equal(merge.mock.callCount(), 1);
+    assert.deepEqual(
+      add.mock.calls.map(({ arguments: args }) => args[1].autoscroll),
+      [false, true],
+    );
+    assert.deepEqual(
+      editor.getSelectionsOrderedByBufferPosition().map((selection) => selection.getText()),
+      ["one", "two", ""],
+    );
+  });
+
   it("retains ordinary selection inside one HTML element", async () => {
     assert.deepEqual(await select("<div>alpha</div>", [[0, 7]]), [
       [
