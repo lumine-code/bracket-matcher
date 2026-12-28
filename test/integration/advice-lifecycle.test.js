@@ -2,6 +2,7 @@ const { describe, beforeEach, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const { CompositeDisposable } = require("lumine");
+const observeMatching = require("../helpers/async-matching");
 
 describe("advice dispatch during text editor lifecycle changes", () => {
   // Processing fixtures use a real grammar; None deliberately disables this package.
@@ -23,12 +24,17 @@ describe("advice dispatch during text editor lifecycle changes", () => {
     await lumine.packages.deactivatePackage("bracket-matcher");
   });
 
-  it("resolves a column before deciding whether Backspace should delete a pair", () => {
+  it("resolves a column before deciding whether Backspace should delete a pair", async (t) => {
+    const waitForMatching = observeMatching(t, lumine.packages.getActivePackage("bracket-matcher"));
+    const original = editor.backspace;
+    disposables.add(lumine.textEditors.add(editor, { role: "fragment" }));
+    assert.notEqual(editor.backspace, original);
     editor.setText("()\nabcd\nefgh\nijkl");
     editor.setCursorBufferPosition([0, 1]);
+    await waitForMatching(editor);
     const drag = editor.beginColumnSelection([1, 2]);
     drag.update([3, 2]);
-    editor.backspace();
+    await editor.backspace();
     assert.equal(editor.getText(), "()\nacd\negh\nikl");
     assert.equal(editor.getCursorCount(), 3);
   });
@@ -90,14 +96,18 @@ describe("advice dispatch during text editor lifecycle changes", () => {
     assert.equal(editor.getText(), "xx");
   });
 
-  it("skips the package's bracket advice when activation retires inside newer advice", async () => {
+  it("skips the package's bracket advice when activation retires inside newer advice", async (t) => {
     const main = lumine.packages.getActivePackage("bracket-matcher").mainModule;
+    const Matcher = require("../../lib/bracket-matcher");
+    const advice = t.mock.method(Matcher.prototype, "insertText");
     const original = editor.insertText;
     const registration = lumine.textEditors.add(editor, { role: "fragment" });
     disposables.add(registration);
+    assert.notEqual(editor.insertText, original);
     const lease = adviseBefore(editor, "insertText", () => main.deactivate());
     disposables.add(lease);
     assert.doesNotThrow(() => editor.insertText("("));
+    assert.equal(advice.mock.callCount(), 0);
     assert.equal(editor.getText(), "(");
     lease.dispose();
     assert.equal(editor.insertText, original);
@@ -105,8 +115,11 @@ describe("advice dispatch during text editor lifecycle changes", () => {
     await lumine.packages.deactivatePackage("bracket-matcher");
     const pack = await lumine.packages.activatePackage(path.join(__dirname, "..", ".."));
     assert.notEqual(pack.mainModule, null);
+    assert.notEqual(editor.insertText, original);
+    const waitForMatching = observeMatching(t, pack);
     editor.setText("");
-    editor.insertText("(");
+    await waitForMatching(editor);
+    await editor.insertText("(");
     assert.equal(editor.getText(), "()");
   });
 

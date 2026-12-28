@@ -40,7 +40,7 @@ async function openFixture(t, { file = "sample.js", scopeName, highlight = false
     return result;
   }
   async function insertTextAndWait(text) {
-    editor.insertText(text);
+    await editor.insertText(text);
     await waitForMatching(editor);
   }
   return {

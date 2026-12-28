@@ -113,3 +113,14 @@ jobs:
           else
             node script/test-renderer.js ../bracket-matcher/test/integration
           fi
+      - name: Run the integration tests with worker syntax
+        working-directory: lumine
+        timeout-minutes: 20
+        env:
+          LUMINE_SYNTAX_EXECUTION: worker
+        run: |
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            xvfb-run --auto-servernum node script/test-renderer.js ../bracket-matcher/test/integration
+          else
+            node script/test-renderer.js ../bracket-matcher/test/integration
+          fi

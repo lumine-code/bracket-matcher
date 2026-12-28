@@ -14,7 +14,8 @@ describe("Bracket input with mixed selections", () => {
     t.mock.method(lumine.application, "openWindow", async () => {});
     lumine.config.set("bracket-matcher.wrapSelectionsInBrackets", true);
     globalThis.attachToDOM(lumine.workspace.getElement());
-    await lumine.packages.activatePackage("bracket-matcher");
+    const pack = await lumine.packages.activatePackage("bracket-matcher");
+    const waitForMatching = require("../helpers/async-matching")(t, pack);
     editor = await lumine.workspace.open();
     editor.setText("word\nother");
     editor.setSelectedBufferRanges([
@@ -27,6 +28,7 @@ describe("Bracket input with mixed selections", () => {
         [1, 5],
       ],
     ]);
+    await waitForMatching(editor);
   });
 
   afterEach(() => {
@@ -35,17 +37,17 @@ describe("Bracket input with mixed selections", () => {
     editor = null;
   });
 
-  it("wraps selected text while preserving the same typed character at an empty cursor", () => {
-    editor.insertText("(");
+  it("wraps selected text while preserving the same typed character at an empty cursor", async () => {
+    await editor.insertText("(");
     assert.equal(editor.getText(), "(word)\nother(");
     assert.equal(editor.getSelections().length, 2);
     editor.undo();
     assert.equal(editor.getText(), "word\nother");
   });
 
-  it("keeps ordinary insertion at every cursor when selection wrapping is disabled", () => {
+  it("keeps ordinary insertion at every cursor when selection wrapping is disabled", async () => {
     lumine.config.set("bracket-matcher.wrapSelectionsInBrackets", false);
-    editor.insertText("(");
+    await editor.insertText("(");
     assert.equal(editor.getText(), "(\nother(");
   });
 });

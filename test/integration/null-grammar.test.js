@@ -11,22 +11,26 @@ describe("bracket-matcher with no grammar", () => {
   });
   afterEach(() => editor?.destroy());
 
-  it("removes matching, advice and pending highlights, then resumes for a grammar", () => {
+  it("removes matching, advice and pending highlights, then resumes for a grammar", async (t) => {
+    const pack = lumine.packages.getActivePackage("bracket-matcher");
+    const waitForMatching = require("../helpers/async-matching")(t, pack);
     const grammar = lumine.grammars.grammarForScopeName("text.plain");
     editor.setGrammar(grammar);
     const advised = editor.insertText;
-    editor.insertText("(");
+    await waitForMatching(editor);
+    await editor.insertText("(");
     assert.equal(editor.getText(), "()");
     editor.setGrammar(lumine.grammars.nullGrammar);
     assert.notEqual(editor.insertText, advised);
     editor.setText("");
-    editor.insertText("(");
+    await editor.insertText("(");
     assert.equal(editor.getText(), "(");
     const main = lumine.packages.getActivePackage("bracket-matcher").mainModule;
     assert.equal(main.provideBracketMatcher().getMatchRanges(editor), null);
     editor.setGrammar(grammar);
     editor.setText("");
-    editor.insertText("(");
+    await waitForMatching(editor);
+    await editor.insertText("(");
     assert.equal(editor.getText(), "()");
   });
 });

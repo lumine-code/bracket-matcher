@@ -2,9 +2,9 @@ const { describe, it, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const { openFixture } = require("../helpers/bracket-editor");
 
-let editor, editorElement, buffer, dispatchAndWait;
+let editor, editorElement, buffer, dispatchAndWait, insertTextAndWait;
 beforeEach(async (t) => {
-  ({ editor, editorElement, buffer, dispatchAndWait } = await openFixture(t));
+  ({ editor, editorElement, buffer, dispatchAndWait, insertTextAndWait } = await openFixture(t));
 });
 describe("when bracket-match:select-inside-brackets is triggered", () => {
   describe("when the cursor on the left side of a bracket", () => {
@@ -85,8 +85,8 @@ describe("when bracket-matcher:select-matching-brackets is triggered", () => {
       );
     });
 
-    it("select and replace", () => {
-      editor.insertText("[");
+    it("select and replace", async () => {
+      await insertTextAndWait("[");
       assert.deepEqual(
         editor.getTextInRange([
           [0, 28],
@@ -126,8 +126,8 @@ describe("when bracket-matcher:select-matching-brackets is triggered", () => {
       );
     });
 
-    it("select and replace", () => {
-      editor.insertText("[");
+    it("select and replace", async () => {
+      await insertTextAndWait("[");
       assert.deepEqual(
         editor.getTextInRange([
           [1, 29],
@@ -167,8 +167,8 @@ describe("when bracket-matcher:select-matching-brackets is triggered", () => {
       );
     });
 
-    it("select and replace", () => {
-      editor.insertText("[");
+    it("select and replace", async () => {
+      await insertTextAndWait("[");
       assert.deepEqual(
         editor.getTextInRange([
           [12, 0],
@@ -204,8 +204,8 @@ describe("when bracket-matcher:select-matching-brackets is triggered", () => {
       );
     });
 
-    it("doesn't select and replace the brackets", () => {
-      editor.insertText("[");
+    it("doesn't select and replace the brackets", async () => {
+      await insertTextAndWait("[");
       assert.deepEqual(
         editor.getTextInRange([
           [1, 5],

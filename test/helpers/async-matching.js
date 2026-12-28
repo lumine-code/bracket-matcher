@@ -13,6 +13,13 @@ module.exports = function observeMatching(t, pack) {
     promise.then(done, done);
   };
   const View = require(path.join(pack.path, "lib/bracket-matcher-view"));
+  const MatchManager = require(path.join(pack.path, "lib/match-manager"));
+  const refresh = MatchManager.prototype.refreshAutomaticScopes;
+  t.mock.method(MatchManager.prototype, "refreshAutomaticScopes", function (...args) {
+    const result = refresh.apply(this, args);
+    remember(this.editor, result);
+    return result;
+  });
   for (const name of [
     "updateMatch",
     "querySyntax",

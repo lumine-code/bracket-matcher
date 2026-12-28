@@ -7,7 +7,8 @@ describe("text editor lifecycle", () => {
   });
 
   it("unwatches removed editors, watches them once when re-added, and cleans up on deactivate", async (t) => {
-    await lumine.packages.activatePackage("bracket-matcher");
+    const pack = await lumine.packages.activatePackage("bracket-matcher");
+    const waitForMatching = require("../helpers/async-matching")(t, pack);
 
     const BracketMatcher = require("../../lib/bracket-matcher");
     t.mock.method(BracketMatcher.prototype, "insertText");
@@ -27,7 +28,8 @@ describe("text editor lifecycle", () => {
       registration = lumine.textEditors.add(editor, { role: "fragment" });
       assert.notEqual(editor.insertText, originalMethods.insertText);
       BracketMatcher.prototype.insertText.mock.resetCalls();
-      editor.insertText("(");
+      await waitForMatching(editor);
+      await editor.insertText("(");
       assert.equal(editor.getText(), "()");
       assert.equal(BracketMatcher.prototype.insertText.mock.callCount(), 1);
 
@@ -40,7 +42,7 @@ describe("text editor lifecycle", () => {
       didChange.mock.resetCalls();
       editor.setText("");
       BracketMatcher.prototype.insertText.mock.resetCalls();
-      editor.insertText("(");
+      await editor.insertText("(");
       assert.equal(editor.getText(), "(");
       assert.equal(BracketMatcher.prototype.insertText.mock.callCount(), 0);
       assert.equal(didChange.mock.callCount(), 0);
@@ -53,9 +55,11 @@ describe("text editor lifecycle", () => {
 
       editor.selectRight();
 
+      await waitForMatching(editor);
       assert.equal(didChange.mock.callCount(), 1);
       editor.setText("");
-      editor.insertText("(");
+      await waitForMatching(editor);
+      await editor.insertText("(");
       assert.equal(editor.getText(), "()");
       assert.equal(BracketMatcher.prototype.insertText.mock.callCount(), 1);
 

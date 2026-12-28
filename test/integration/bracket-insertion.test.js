@@ -6,6 +6,20 @@ let editor, buffer, languageMode, waitForMatching, insertTextAndWait;
 beforeEach(async (t) => {
   ({ editor, buffer, languageMode, waitForMatching, insertTextAndWait } = await openFixture(t));
 });
+
+// These cases exercise automatic pairs with a known policy. Resolve the
+// current cursor scopes after each edit or selection change. In worker
+// mode the insertion itself can also be an asynchronous transaction.
+async function type(text, options) {
+  await waitForMatching(editor);
+  await editor.insertText(text, options);
+}
+
+async function pressEnter() {
+  await waitForMatching(editor);
+  await editor.insertNewline();
+}
+
 describe("matching bracket insertion", () => {
   beforeEach(async () => {
     editor.buffer.setText("");
@@ -15,42 +29,42 @@ describe("matching bracket insertion", () => {
 
   describe("when more than one character is inserted", () => {
     it("does not insert a matching bracket", async () => {
-      editor.insertText("woah(");
+      await type("woah(");
       await editorReady(languageMode);
       assert.equal(editor.buffer.getText(), "woah(");
     });
   });
 
   describe("when there is a word character after the cursor", () => {
-    it("does not insert a matching bracket", () => {
+    it("does not insert a matching bracket", async () => {
       editor.buffer.setText("ab");
       editor.setCursorBufferPosition([0, 1]);
-      editor.insertText("(");
+      await type("(");
 
       assert.equal(editor.buffer.getText(), "a(b");
     });
   });
 
   describe("when autocompleteBrackets configuration is disabled globally", () => {
-    it("does not insert a matching bracket", () => {
+    it("does not insert a matching bracket", async () => {
       lumine.config.set("bracket-matcher.autocompleteBrackets", false);
       editor.buffer.setText("}");
       editor.setCursorBufferPosition([0, 0]);
-      editor.insertText("{");
+      await type("{");
       assert.equal(buffer.lineForRow(0), "{}");
       assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
     });
   });
 
   describe("when autocompleteBrackets configuration is disabled in scope", () => {
-    it("does not insert a matching bracket", () => {
+    it("does not insert a matching bracket", async () => {
       lumine.config.set("bracket-matcher.autocompleteBrackets", true);
       lumine.config.set("bracket-matcher.autocompleteBrackets", false, {
         scopeSelector: ".source.js",
       });
       editor.buffer.setText("}");
       editor.setCursorBufferPosition([0, 0]);
-      editor.insertText("{");
+      await type("{");
       assert.equal(buffer.lineForRow(0), "{}");
       assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
     });
@@ -63,7 +77,7 @@ describe("matching bracket insertion", () => {
       await editor.whenGrammarSettled();
       lumine.config.set("bracket-matcher.autocompleteCharacters", ["<>"]);
       editor.setCursorBufferPosition([0, 0]);
-      await editor.insertText("<");
+      await type("<");
       assert.equal(buffer.lineForRow(0), "<>");
       assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
     });
@@ -75,7 +89,7 @@ describe("matching bracket insertion", () => {
         scopeSelector: ".source.js",
       });
       editor.setCursorBufferPosition([0, 0]);
-      await editor.insertText("<");
+      await type("<");
       assert.equal(buffer.lineForRow(0), "<>");
       assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
     });
@@ -92,172 +106,172 @@ describe("matching bracket insertion", () => {
       });
 
       editor.setCursorBufferPosition([0, 0]);
-      await editor.insertText("<");
+      await type("<");
       assert.deepEqual(lastPosition.serialize(), [0, 1]);
     });
   });
 
   describe("when there are multiple cursors", () => {
-    it("inserts ) at each cursor", () => {
+    it("inserts ) at each cursor", async () => {
       editor.buffer.setText("()\nab\n[]\n12");
       editor.setCursorBufferPosition([3, 1]);
       editor.addCursorAtBufferPosition([2, 1]);
       editor.addCursorAtBufferPosition([1, 1]);
       editor.addCursorAtBufferPosition([0, 1]);
-      editor.insertText(")");
+      await type(")");
 
       assert.equal(editor.buffer.getText(), "())\na)b\n[)]\n1)2");
     });
   });
 
   describe("when there is a non-word character after the cursor", () => {
-    it("inserts a closing bracket after an opening bracket is inserted", () => {
+    it("inserts a closing bracket after an opening bracket is inserted", async () => {
       editor.buffer.setText("}");
       editor.setCursorBufferPosition([0, 0]);
-      editor.insertText("{");
+      await type("{");
       assert.equal(buffer.lineForRow(0), "{}}");
       assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
     });
   });
 
   describe("when the cursor is at the end of the line", () => {
-    it("inserts a closing bracket after an opening bracket is inserted", () => {
+    it("inserts a closing bracket after an opening bracket is inserted", async () => {
       editor.buffer.setText("");
-      editor.insertText("{");
+      await type("{");
       assert.equal(buffer.lineForRow(0), "{}");
       assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
 
       editor.buffer.setText("");
-      editor.insertText("(");
+      await type("(");
       assert.equal(buffer.lineForRow(0), "()");
       assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
 
       editor.buffer.setText("");
-      editor.insertText("[");
+      await type("[");
       assert.equal(buffer.lineForRow(0), "[]");
       assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
 
       editor.buffer.setText("");
-      editor.insertText('"');
+      await type('"');
       assert.equal(buffer.lineForRow(0), '""');
       assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
 
       editor.buffer.setText("");
-      editor.insertText("'");
+      await type("'");
       assert.equal(buffer.lineForRow(0), "''");
       assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
     });
   });
 
   describe("when the cursor follows an escape character", () => {
-    it("doesn't insert a quote to match the escaped quote and overwrites the end quote", () => {
+    it("doesn't insert a quote to match the escaped quote and overwrites the end quote", async () => {
       editor.buffer.setText("");
-      editor.insertText('"');
-      editor.insertText("\\");
-      editor.insertText('"');
-      editor.insertText('"');
+      await type('"');
+      await editor.insertText("\\");
+      await type('"');
+      await type('"');
       assert.equal(buffer.lineForRow(0), '"\\""');
     });
   });
 
   describe("when the cursor follows an escape sequence", () => {
-    it("inserts a matching quote and overwrites it", () => {
+    it("inserts a matching quote and overwrites it", async () => {
       editor.buffer.setText("");
-      editor.insertText('"');
-      editor.insertText("\\");
-      editor.insertText("\\");
-      editor.insertText('"');
+      await type('"');
+      await editor.insertText("\\");
+      await editor.insertText("\\");
+      await type('"');
       assert.equal(buffer.lineForRow(0), '"\\\\"');
     });
   });
 
   describe("when the cursor follows a combination of escape characters", () => {
-    it("correctly decides whether to match the quote or not", () => {
+    it("correctly decides whether to match the quote or not", async () => {
       editor.buffer.setText("");
-      editor.insertText('"');
-      editor.insertText("\\");
-      editor.insertText("\\");
-      editor.insertText("\\");
-      editor.insertText('"');
+      await type('"');
+      await editor.insertText("\\");
+      await editor.insertText("\\");
+      await editor.insertText("\\");
+      await type('"');
       assert.equal(buffer.lineForRow(0), '"\\\\\\""');
 
       editor.buffer.setText("");
-      editor.insertText('"');
-      editor.insertText("\\");
-      editor.insertText("\\");
-      editor.insertText("\\");
-      editor.insertText("\\");
-      editor.insertText('"');
+      await type('"');
+      await editor.insertText("\\");
+      await editor.insertText("\\");
+      await editor.insertText("\\");
+      await editor.insertText("\\");
+      await type('"');
       assert.equal(buffer.lineForRow(0), '"\\\\\\\\"');
     });
   });
 
   describe("when the cursor is on a closing bracket and a closing bracket is inserted", () => {
     describe("when the closing bracket was there previously", () => {
-      it("inserts a closing bracket", () => {
-        editor.insertText("()x");
+      it("inserts a closing bracket", async () => {
+        await editor.insertText("()x");
         editor.setCursorBufferPosition([0, 1]);
-        editor.insertText(")");
+        await type(")");
         assert.equal(buffer.lineForRow(0), "())x");
         assert.equal(editor.getCursorBufferPosition().column, 2);
       });
     });
 
     describe("when the closing bracket was automatically inserted from inserting an opening bracket", () => {
-      it("only moves cursor over the closing bracket one time", () => {
-        editor.insertText("(");
+      it("only moves cursor over the closing bracket one time", async () => {
+        await type("(");
         assert.equal(buffer.lineForRow(0), "()");
         editor.setCursorBufferPosition([0, 1]);
-        editor.insertText(")");
+        await type(")");
         assert.equal(buffer.lineForRow(0), "()");
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 2]);
 
         editor.setCursorBufferPosition([0, 1]);
-        editor.insertText(")");
+        await type(")");
         assert.equal(buffer.lineForRow(0), "())");
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 2]);
       });
 
-      it("moves cursor over the closing bracket after other text is inserted", () => {
-        editor.insertText("(");
-        editor.insertText("ok cool");
+      it("moves cursor over the closing bracket after other text is inserted", async () => {
+        await type("(");
+        await editor.insertText("ok cool");
         assert.equal(buffer.lineForRow(0), "(ok cool)");
         editor.setCursorBufferPosition([0, 8]);
-        editor.insertText(")");
+        await type(")");
         assert.equal(buffer.lineForRow(0), "(ok cool)");
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 9]);
       });
 
-      it("works with nested brackets", () => {
-        editor.insertText("(");
-        editor.insertText("1");
-        editor.insertText("(");
-        editor.insertText("2");
+      it("works with nested brackets", async () => {
+        await type("(");
+        await editor.insertText("1");
+        await type("(");
+        await editor.insertText("2");
         assert.equal(buffer.lineForRow(0), "(1(2))");
         editor.setCursorBufferPosition([0, 4]);
-        editor.insertText(")");
+        await type(")");
         assert.equal(buffer.lineForRow(0), "(1(2))");
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 5]);
-        editor.insertText(")");
+        await type(")");
         assert.equal(buffer.lineForRow(0), "(1(2))");
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 6]);
       });
 
-      it("works with mixed brackets", () => {
-        editor.insertText("(");
-        editor.insertText("}");
+      it("works with mixed brackets", async () => {
+        await type("(");
+        await type("}");
         assert.equal(buffer.lineForRow(0), "(})");
-        editor.insertText(")");
+        await type(")");
         assert.equal(buffer.lineForRow(0), "(})");
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 3]);
       });
 
-      it("closes brackets with the same begin/end character correctly", () => {
-        editor.insertText('"');
-        editor.insertText("ok");
+      it("closes brackets with the same begin/end character correctly", async () => {
+        await type('"');
+        await editor.insertText("ok");
         assert.equal(buffer.lineForRow(0), '"ok"');
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 3]);
-        editor.insertText('"');
+        await type('"');
         assert.equal(buffer.lineForRow(0), '"ok"');
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 4]);
       });
@@ -265,12 +279,12 @@ describe("matching bracket insertion", () => {
   });
 
   describe("when there is text selected on a single line", () => {
-    it("wraps the selection with brackets", () => {
+    it("wraps the selection with brackets", async () => {
       editor.setText("text");
       editor.moveToBottom();
       editor.selectToTop();
       editor.selectAll();
-      editor.insertText("(");
+      await type("(");
       assert.equal(buffer.getText(), "(text)");
       assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
         [0, 1],
@@ -280,13 +294,13 @@ describe("matching bracket insertion", () => {
     });
 
     describe("when the bracket-matcher.wrapSelectionsInBrackets is falsy globally", () => {
-      it("does not wrap the selection in brackets", () => {
+      it("does not wrap the selection in brackets", async () => {
         lumine.config.set("bracket-matcher.wrapSelectionsInBrackets", false);
         editor.setText("text");
         editor.moveToBottom();
         editor.selectToTop();
         editor.selectAll();
-        editor.insertText("(");
+        await type("(");
         assert.equal(buffer.getText(), "(");
         assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 1],
@@ -296,7 +310,7 @@ describe("matching bracket insertion", () => {
     });
 
     describe("when the bracket-matcher.wrapSelectionsInBrackets is falsy in scope", () => {
-      it("does not wrap the selection in brackets", () => {
+      it("does not wrap the selection in brackets", async () => {
         lumine.config.set("bracket-matcher.wrapSelectionsInBrackets", true);
         lumine.config.set("bracket-matcher.wrapSelectionsInBrackets", false, {
           scopeSelector: ".source.js",
@@ -305,7 +319,7 @@ describe("matching bracket insertion", () => {
         editor.moveToBottom();
         editor.selectToTop();
         editor.selectAll();
-        editor.insertText("(");
+        await type("(");
         assert.equal(buffer.getText(), "(");
         assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 1],
@@ -316,12 +330,12 @@ describe("matching bracket insertion", () => {
   });
 
   describe("when there is text selected on multiple lines", () => {
-    it("wraps the selection with brackets", () => {
-      editor.insertText("text\nabcd");
+    it("wraps the selection with brackets", async () => {
+      await editor.insertText("text\nabcd");
       editor.moveToBottom();
       editor.selectToTop();
       editor.selectAll();
-      editor.insertText("(");
+      await type("(");
       assert.equal("(text\nabcd)", buffer.getText());
       assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
         [0, 1],
@@ -331,7 +345,7 @@ describe("matching bracket insertion", () => {
     });
 
     describe("when there are multiple selections", () => {
-      it("wraps each selection with brackets", () => {
+      it("wraps each selection with brackets", async () => {
         editor.setText("a b\nb c\nc b");
         editor.setSelectedBufferRanges([
           [
@@ -348,7 +362,7 @@ describe("matching bracket insertion", () => {
           ],
         ]);
 
-        editor.insertText('"');
+        await type('"');
         assert.deepEqual(
           editor.getSelectedBufferRanges().map((range) => range.serialize()),
           [
@@ -376,157 +390,157 @@ describe("matching bracket insertion", () => {
 
   describe("when inserting a quote", () => {
     describe("when a word character is before the cursor", () => {
-      it("does not automatically insert the closing quote", () => {
+      it("does not automatically insert the closing quote", async () => {
         editor.buffer.setText("abc");
         editor.moveToEndOfLine();
-        editor.insertText('"');
+        await type('"');
         assert.equal(editor.getText(), 'abc"');
 
         editor.buffer.setText("abc");
         editor.moveToEndOfLine();
-        editor.insertText("'");
+        await type("'");
         assert.equal(editor.getText(), "abc'");
       });
     });
 
     describe("when an escape character is before the cursor", () => {
-      it("does not automatically insert the closing quote", () => {
+      it("does not automatically insert the closing quote", async () => {
         editor.buffer.setText("\\");
         editor.moveToEndOfLine();
-        editor.insertText('"');
+        await type('"');
         assert.equal(editor.getText(), '\\"');
 
         editor.buffer.setText("\\");
         editor.moveToEndOfLine();
-        editor.insertText("'");
+        await type("'");
         assert.equal(editor.getText(), "\\'");
 
         editor.buffer.setText('"\\"');
         editor.moveToEndOfLine();
-        editor.insertText('"');
+        await type('"');
         assert.equal(editor.getText(), '"\\""');
 
         editor.buffer.setText("\"\\'");
         editor.moveToEndOfLine();
-        editor.insertText('"');
+        await type('"');
         assert.equal(editor.getText(), '"\\\'"');
 
         editor.buffer.setText("'\\\"");
         editor.moveToEndOfLine();
-        editor.insertText("'");
+        await type("'");
         assert.equal(editor.getText(), "'\\\"'");
 
         editor.buffer.setText("'\\'");
         editor.moveToEndOfLine();
-        editor.insertText("'");
+        await type("'");
         assert.equal(editor.getText(), "'\\''");
       });
     });
 
     describe("when an escape sequence is before the cursor", () => {
-      it("does not create a new quote pair", () => {
+      it("does not create a new quote pair", async () => {
         editor.buffer.setText('"\\\\"');
         editor.moveToEndOfLine();
-        editor.insertText('"');
+        await type('"');
         assert.equal(editor.getText(), '"\\\\""');
 
         editor.buffer.setText("'\\\\'");
         editor.moveToEndOfLine();
-        editor.insertText("'");
+        await type("'");
         assert.equal(editor.getText(), "'\\\\''");
       });
     });
 
     describe("when a combination of escape characters is before the cursor", () => {
-      it("correctly determines whether it is an escape character or sequence", () => {
+      it("correctly determines whether it is an escape character or sequence", async () => {
         editor.buffer.setText("\\\\\\");
         editor.moveToEndOfLine();
-        editor.insertText('"');
+        await type('"');
         assert.equal(editor.getText(), '\\\\\\"');
 
         editor.buffer.setText("\\\\\\");
         editor.moveToEndOfLine();
-        editor.insertText("'");
+        await type("'");
         assert.equal(editor.getText(), "\\\\\\'");
 
         editor.buffer.setText('"\\\\\\"');
         editor.moveToEndOfLine();
-        editor.insertText('"');
+        await type('"');
         assert.equal(editor.getText(), '"\\\\\\""');
 
         editor.buffer.setText("\"\\\\\\'");
         editor.moveToEndOfLine();
-        editor.insertText('"');
+        await type('"');
         assert.equal(editor.getText(), '"\\\\\\\'"');
 
         editor.buffer.setText("'\\\\\\\"");
         editor.moveToEndOfLine();
-        editor.insertText("'");
+        await type("'");
         assert.equal(editor.getText(), "'\\\\\\\"'");
 
         editor.buffer.setText("'\\\\\\'");
         editor.moveToEndOfLine();
-        editor.insertText("'");
+        await type("'");
         assert.equal(editor.getText(), "'\\\\\\''");
       });
     });
 
     describe("when a quote is before the cursor", () => {
-      it("does not automatically insert the closing quote", () => {
+      it("does not automatically insert the closing quote", async () => {
         editor.buffer.setText("''");
         editor.moveToEndOfLine();
-        editor.insertText("'");
+        await type("'");
         assert.equal(editor.getText(), "'''");
 
         editor.buffer.setText('""');
         editor.moveToEndOfLine();
-        editor.insertText('"');
+        await type('"');
         assert.equal(editor.getText(), '"""');
 
         editor.buffer.setText("``");
         editor.moveToEndOfLine();
-        editor.insertText("`");
+        await type("`");
         assert.equal(editor.getText(), "```");
 
         editor.buffer.setText("''");
         editor.moveToEndOfLine();
-        editor.insertText('"');
+        await type('"');
         assert.equal(editor.getText(), "''\"\"");
       });
     });
 
     describe("when a non word character is before the cursor", () => {
-      it("automatically inserts the closing quote", () => {
+      it("automatically inserts the closing quote", async () => {
         editor.buffer.setText("ab@");
         editor.moveToEndOfLine();
-        editor.insertText('"');
+        await type('"');
         assert.equal(editor.getText(), 'ab@""');
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 4]);
       });
     });
 
     describe("when the cursor is on an empty line", () => {
-      it("automatically inserts the closing quote", () => {
+      it("automatically inserts the closing quote", async () => {
         editor.buffer.setText("");
-        editor.insertText('"');
+        await type('"');
         assert.equal(editor.getText(), '""');
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
       });
     });
 
     describe("when the select option to Editor::insertText is true", () => {
-      it("does not automatically insert the closing quote", () => {
+      it("does not automatically insert the closing quote", async () => {
         editor.buffer.setText("");
-        editor.insertText('"', { select: true });
+        await type('"', { select: true });
         assert.equal(editor.getText(), '"');
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
       });
     });
 
     describe("when the undo option to Editor::insertText is 'skip'", () => {
-      it("does not automatically insert the closing quote", () => {
+      it("does not automatically insert the closing quote", async () => {
         editor.buffer.setText("");
-        editor.insertText('"', { undo: "skip" });
+        await type('"', { undo: "skip" });
         assert.equal(editor.getText(), '"');
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [0, 1]);
       });
@@ -535,24 +549,21 @@ describe("matching bracket insertion", () => {
 
   describe("when return is pressed inside a matching pair", () => {
     it("puts the cursor on the indented empty line", async () => {
-      editor.insertText("void main() ");
-      editor.insertText("{");
-      await editorReady(languageMode);
+      await editor.insertText("void main() ");
+      await type("{");
       assert.equal(editor.getText(), "void main() {}");
-      editor.insertNewline();
+      await pressEnter();
       await waitForMatching(editor);
       assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 2]);
       assert.equal(buffer.lineForRow(1), "  ");
       assert.equal(buffer.lineForRow(2), "}");
 
       editor.setText("void main() ");
-      editor.insertText("{");
-      await editorReady(languageMode);
+      await type("{");
       assert.equal(editor.getText(), "void main() {}");
       await editor.indentSelectedRows();
       assert.equal(editor.getText(), "  void main() {}");
-      await editorReady(languageMode);
-      editor.insertNewline();
+      await pressEnter();
       await waitForMatching(editor);
       assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 4]);
       assert.equal(buffer.lineForRow(1), "    ");
@@ -560,11 +571,12 @@ describe("matching bracket insertion", () => {
     });
 
     describe("when undo is triggered", () => {
-      it("removes both newlines", () => {
-        editor.insertText("void main() ");
-        editor.insertText("{");
-        editor.insertNewline();
-        editor.undo();
+      it("removes both newlines", async () => {
+        await editor.insertText("void main() ");
+        await type("{");
+        await pressEnter();
+        assert.equal(editor.getText(), "void main() {\n  \n}");
+        await editor.undo();
         assert.equal(editor.getText(), "void main() {}");
       });
     });
@@ -574,11 +586,11 @@ describe("matching bracket insertion", () => {
         lumine.config.set("editor.autoIndent", false);
       });
 
-      it("does not auto-indent the empty line and closing bracket", () => {
-        editor.insertText("  void main() ");
-        editor.insertText("{");
+      it("does not auto-indent the empty line and closing bracket", async () => {
+        await editor.insertText("  void main() ");
+        await type("{");
         assert.equal(editor.getText(), "  void main() {}");
-        editor.insertNewline();
+        await pressEnter();
         assert.deepEqual(editor.getCursorBufferPosition().serialize(), [1, 0]);
         assert.equal(buffer.lineForRow(1), "");
         assert.equal(buffer.lineForRow(2), "}");
@@ -589,47 +601,52 @@ describe("matching bracket insertion", () => {
   describe("when in language specific scope", () => {
     describe("string interpolation", () => {
       beforeEach(async () => {
-        await lumine.packages.activatePackage("language-ruby");
+        const ruby = await lumine.packages.activatePackage("language-ruby");
+        await ruby.resourceLoadPromise;
         buffer.setPath("foo.rb");
-        let languageMode = buffer.getLanguageMode();
-        languageMode.useAsyncParsing = false;
-        await languageMode.ready;
+        await editor.whenGrammarSettled();
+        assert.equal(editor.getGrammar().scopeName, "source.ruby");
       });
 
-      it("should insert curly braces inside double-quoted string", async () => {
-        editor.insertText("foo = ");
-        editor.insertText('"');
+      async function interpolate() {
+        await waitForMatching(editor);
         await insertTextAndWait("#");
+      }
+
+      it("should insert curly braces inside double-quoted string", async () => {
+        await editor.insertText("foo = ");
+        await type('"');
+        await interpolate();
         assert.equal(editor.getText(), 'foo = "#{}"');
-        editor.undo();
+        await editor.undo();
         assert.equal(editor.getText(), 'foo = ""');
       });
 
       it("should not insert curly braces inside single-quoted string", async () => {
-        editor.insertText("foo = ");
-        editor.insertText("'");
-        await insertTextAndWait("#");
+        await editor.insertText("foo = ");
+        await type("'");
+        await interpolate();
         assert.equal(editor.getText(), "foo = '#'");
       });
 
       it("should insert curly braces inside % string", async () => {
-        editor.insertText("foo = %");
-        editor.insertText("(");
-        await insertTextAndWait("#");
+        await editor.insertText("foo = %");
+        await type("(");
+        await interpolate();
         assert.equal(editor.getText(), "foo = %(#{})");
       });
 
       it("should not insert curly braces inside non-interpolated % string", async () => {
-        editor.insertText("foo = %q");
-        editor.insertText("(");
-        await insertTextAndWait("#");
+        await editor.insertText("foo = %q");
+        await type("(");
+        await interpolate();
         assert.equal(editor.getText(), "foo = %q(#)");
       });
 
       it("should insert curly braces inside interpolated symbol", async () => {
-        editor.insertText("foo = :");
-        editor.insertText('"');
-        await insertTextAndWait("#");
+        await editor.insertText("foo = :");
+        await type('"');
+        await interpolate();
         assert.equal(editor.getText(), 'foo = :"#{}"');
       });
 
@@ -640,16 +657,14 @@ describe("matching bracket insertion", () => {
           [0, 12],
         ]);
 
-        await insertTextAndWait("#");
-        // coffeelint: disable=no_interpolation_in_single_quotes
+        await interpolate();
         assert.equal(editor.getText(), 'foo = "a #{bar}"');
-        // coffeelint: enable=no_interpolation_in_single_quotes
         assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 11],
           [0, 14],
         ]);
 
-        editor.undo();
+        await editor.undo();
         assert.equal(editor.getText(), 'foo = "a bar"');
         assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 9],
@@ -664,14 +679,14 @@ describe("matching bracket insertion", () => {
           [1, 12],
         ]);
 
-        await insertTextAndWait("#");
+        await interpolate();
         assert.equal(editor.getText(), 'foo = "a #{}"');
         assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 11],
           [0, 11],
         ]);
 
-        editor.undo();
+        await editor.undo();
         assert.equal(editor.getText(), 'foo = "a bar"\nfoo = "a bar"');
         assert.deepEqual(editor.getSelectedBufferRange().serialize(), [
           [0, 9],
@@ -686,25 +701,25 @@ describe("skipping closed brackets", () => {
     editor.buffer.setText("");
   });
 
-  it("skips over brackets", () => {
-    editor.insertText("(");
+  it("skips over brackets", async () => {
+    await type("(");
     assert.equal(editor.buffer.getText(), "()");
-    editor.insertText(")");
+    await type(")");
     assert.equal(editor.buffer.getText(), "()");
   });
 
-  it("does not skip over brackets that have already been skipped", () => {
-    editor.insertText("()");
+  it("does not skip over brackets that have already been skipped", async () => {
+    await editor.insertText("()");
     editor.moveLeft();
-    editor.insertText(")");
+    await type(")");
     assert.equal(editor.buffer.getText(), "())");
   });
 
-  it("does skip over brackets that have already been skipped when alwaysSkipClosingPairs is set", () => {
+  it("does skip over brackets that have already been skipped when alwaysSkipClosingPairs is set", async () => {
     lumine.config.set("bracket-matcher.alwaysSkipClosingPairs", true);
-    editor.insertText("()");
+    await editor.insertText("()");
     editor.moveLeft();
-    editor.insertText(")");
+    await type(")");
     assert.equal(editor.buffer.getText(), "()");
   });
 });
