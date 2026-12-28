@@ -72,6 +72,60 @@ describe("Asynchronous bracket highlight lifetime", () => {
     assert.equal(paint().length, 2);
   });
 
+  it("reports a drag once, retires a pending match and resumes immediately on collapse", async (t) => {
+    const pending = view.updateMatch();
+    const old = queries.at(-1);
+    const controller = view.matchController;
+    const count = queries.length;
+    const highlights = [];
+    const subscription = view.onDidChangeMatch(() => highlights.push(paint().length));
+    t.after(() => subscription.dispose());
+    const context = t.mock.method(view, "captureMatchContext");
+    for (const end of [
+      [0, 1],
+      [1, 2],
+      [0, 3],
+      [1, 4],
+    ]) {
+      editor.setSelectedBufferRange([[0, 0], end]);
+      events.emit("highlight");
+    }
+    assert.ok(controller.signal.aborted);
+    assert.equal(context.mock.callCount(), 0);
+    assert.deepEqual(highlights, [0]);
+    assert.equal(queries.length, count);
+
+    editor.setCursorBufferPosition([0, 0]);
+    assert.equal(queries.length, count + 1);
+    queries.at(-1).resolve(pair());
+    await view.matchPromise;
+    old.resolve(noPair());
+    await pending;
+    assert.deepEqual(highlights, [0, 2]);
+    assert.equal(paint().length, 2);
+  });
+
+  it("keeps a replacement request started by an abort listener during selection", async () => {
+    const pending = view.updateMatch();
+    const previous = queries.at(-1);
+    view.matchController.signal.addEventListener(
+      "abort",
+      () => editor.setCursorBufferPosition([0, 5]),
+      { once: true },
+    );
+    editor.setSelectedBufferRange([
+      [0, 0],
+      [0, 2],
+    ]);
+    assert.ok(view.matchPromise);
+    assert.notEqual(queries.at(-1), previous);
+    queries.at(-1).resolve(pair());
+    await view.matchPromise;
+    previous.resolve(noPair());
+    await pending;
+    assert.equal(paint().length, 2);
+  });
+
   it("reuses the selection snapshot when only its direction changes during a command", async (t) => {
     const range = new Range([0, 0], [0, 2]);
     editor.setSelectedBufferRange(range);

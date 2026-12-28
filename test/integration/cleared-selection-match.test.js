@@ -35,6 +35,20 @@ describe("Bracket Matcher cleared selection matches", () => {
       selected,
     );
   });
+  it("reports one clear for a sustained selection and the restored match on collapse", (t) => {
+    const changes = [];
+    const subscription = main.provideBracketMatcher().observe((target, match) => {
+      if (target === editor) changes.push(Boolean(match));
+    });
+    t.after(() => subscription.dispose());
+    editor.selectRight();
+    editor.selectRight();
+    editor.selectLeft();
+    assert.deepEqual(changes, [false]);
+    editor.selectLeft();
+    assert.deepEqual(changes, [false, true]);
+    assert.ok(main.provideBracketMatcher().getMatchRanges(editor));
+  });
   it("still selects and replaces a currently highlighted pair", () => {
     lumine.commands.dispatch(editor.getElement(), "bracket-matcher:select-matching-brackets");
     assert.deepEqual(
