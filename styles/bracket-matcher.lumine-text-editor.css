@@ -15,7 +15,8 @@ lumine-text-editor[mini].is-focused .line .bracket-matcher {
   text-decoration-skip-ink: none;
 }
 
-lumine-text-editor.is-focused .line-number.bracket-matcher.bracket-matcher {
+/* Blink uses the first class to find candidates when focus changes. */
+lumine-text-editor.is-focused .bracket-matcher.bracket-matcher.line-number {
   color: var(--syntax-gutter-text-color-selected);
   background-color: var(--syntax-gutter-background-color-selected);
 }
